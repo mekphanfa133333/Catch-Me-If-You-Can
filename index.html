@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SYNAPSE SIM · Catch Me If You Can</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* VOICE: a detective game run by a forensic doctor; noir at night, clinical in the morgue
+   IDEA: a case file with rooms you walk between: scene, interview room, autopsy, lab, case board
+   PICTURE: 2D rooms with clickable hotspots; interview room with the suspect across the table; timeline infographic that shifts at the twist
+   COLOUR and TYPE: Sim tokens (grey ground, white paper, blue accent) + scene palettes; IBM Plex Sans Thai + Plex Mono
+   LAYOUT: topbar (tabs, strikes), two columns (room | panel), stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f4,#1f1f1f);--paper:light-dark(#fff,#2b2b2b);--ink:light-dark(#202020,#e9e9e9);--muted:light-dark(#6f6f6f,#a3a3a3);--line:light-dark(#e4e4e4,#3b3b3b);--accent:light-dark(#2864d0,#7aaaf5);--asoft:light-dark(#eaf1fd,#23324a);--ok:light-dark(#2b7a3d,#6fcf86);--oks:light-dark(#e7f5ea,#1d3324);--bad:light-dark(#c0352b,#f08a80);--bads:light-dark(#fcebea,#3d2220);--flag:light-dark(#a8590a,#e0a458);--flags:light-dark(#fdf2e3,#3a2c18);--sh:0 1px 2px rgba(0,0,0,.05),0 2px 10px rgba(0,0,0,.04)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h2,h3{margin:0;line-height:1.25;text-wrap:balance}
+button{font:inherit;color:inherit;min-height:44px;border-radius:10px;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.cs{position:fixed;inset:0;z-index:50;background:#07090c;color:#f2f2f2;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;user-select:none}
+.cs[hidden]{display:none}
+.cs .bg{position:absolute;inset:0;background:#07090c center/cover no-repeat;transform-origin:50% 40%;will-change:transform,opacity;transition:opacity .6s}
+.cs .cvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#07090c}
+.cs .vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 45%,rgba(0,0,0,.65) 100%);pointer-events:none}
+.cs .stamp{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;font:600 13px "IBM Plex Mono";letter-spacing:.06em;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px}
+.cs .skip{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));right:12px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);color:#fff;padding:0 16px}
+.cs .cmid{position:relative;flex:1;display:flex;align-items:center;justify-content:center;padding:70px 16px 0}
+.cs .cbox{position:relative;margin:0 auto max(16px,env(safe-area-inset-bottom));width:min(860px,calc(100% - 24px));background:rgba(12,20,34,.88);border:1px solid rgba(120,170,255,.45);border-radius:14px;padding:14px 18px 16px;min-height:96px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.cs .cwho{display:inline-block;font-weight:700;font-size:14px;color:#9cc4ff;margin-bottom:4px}
+.cs .csay{font-size:clamp(16px,2.2vw,19px);line-height:1.55;min-height:1.55em}
+.cs .cnxt{position:absolute;right:14px;bottom:8px;font-size:13px;color:#9cc4ff;animation:pu 1.2s infinite}
+.cs .ctitle{text-align:center;text-shadow:0 4px 24px rgba(0,0,0,.85)}.cs .ctitle h1{font:700 clamp(34px,7vw,64px)/1.05 "IBM Plex Sans Thai";margin:0 0 10px;letter-spacing:.02em}
+.cs .ctitle p{margin:0;color:#b9c3d0}
+.phone{width:min(240px,60vw);aspect-ratio:9/18;border-radius:32px;background:#111;border:3px solid #333;box-shadow:0 0 0 6px #1b1b1b,0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;animation:buzz .35s infinite}
+.phone b{font-size:18px}.phone span{color:#9aa3ad;font-size:13px}.phone i{width:64px;height:64px;border-radius:50%;background:#1f8f4e;display:block;margin-top:24px}
+@keyframes buzz{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-1deg)}75%{transform:translateX(3px) rotate(1deg)}}
+.tcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(900px,100%)}
+.tcard{background:#121a26;border:2px solid #2b3b55;border-radius:16px;padding:0 0 12px;overflow:hidden;text-align:center;color:#fff;min-height:auto;transition:transform .2s,border-color .2s}
+.tcard:hover,.tcard:focus-visible{transform:translateY(-4px);border-color:#9cc4ff}
+.tcard img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 20%;display:block;background:#2a2f36}
+.tcard b{display:block;font-size:17px;margin-top:8px}.tcard span{font-size:12px;color:#9aa3ad}
+.portrait{height:min(62vh,520px);aspect-ratio:3/4;border-radius:18px;background:#222 center 20%/cover;box-shadow:0 20px 60px rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.15)}
+.csev{position:absolute;top:58px;right:14px;max-width:min(420px,70vw);background:rgba(255,214,102,.95);color:#1d1d1d;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:evin .5s ease-out}.csev b{display:block;font-size:12px;letter-spacing:.04em;margin-bottom:2px}
+@keyframes evin{from{transform:translateY(-10px);opacity:0}}
+.cssum{background:rgba(10,16,28,.9);border:1px solid rgba(120,170,255,.45);border-radius:16px;padding:20px 24px;max-width:720px}.cssum h2{margin:0 0 10px;font-size:24px}.cssum p{margin:6px 0;line-height:1.5}.cssum .m{color:#9cc4ff;margin-top:14px;font-size:14px}
+.csbtn{border:1px solid var(--line);background:var(--paper);padding:0 12px;font-size:13px}
+@media(max-width:600px){.tcards{gap:8px}.tcard b{font-size:14px}}
+</style>
+<div class="cs" id="cs" hidden><div class="bg" id="csbg"></div><video class="cvid" id="csvid" playsinline webkit-playsinline preload="auto" hidden></video><div class="vig"></div><div class="stamp" id="csst" hidden></div><button class="skip" id="csskip" type="button">ข้าม ⏭</button><div class="cmid" id="csmid"></div><div class="cbox" id="csbox" hidden><span class="cwho" id="cswho"></span><div class="csay" id="cssay"></div><span class="cnxt">แตะเพื่อไปต่อ ▶</span></div></div>
+
+<style>
+.wrap{max-width:1640px;margin:auto;padding:14px max(14px,3vw) 48px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.brand{font:700 13px "IBM Plex Sans Thai";letter-spacing:.16em}.brand span{color:var(--accent);margin-left:.35em}
+.case{font-weight:600;font-size:15px}
+.right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.strikes{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.strikes i{width:18px;height:18px;border-radius:50%;border:2px solid var(--bad);transition:background .3s,transform .3s}
+.strikes i.on{background:var(--bad);transform:scale(1.15)}
+.clock{font:600 13px "IBM Plex Mono";color:var(--muted)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--paper);font-size:14px;font-weight:500;position:relative}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button[disabled]{opacity:.45;cursor:default}
+.tabs button .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pu 1.4s infinite}
+@keyframes pu{50%{transform:scale(1.5);opacity:.5}}
+.layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:14px;align-items:start}
+@media(max-width:880px){.layout{grid-template-columns:1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh)}
+</style>
+<div class="wrap">
+<header class="top">
+  <div class="brand">SYNAPSE<span>SIM</span></div>
+  <div class="case">Catch Me If You Can</div>
+  <div class="right">
+    <div class="strikes" title="ตอบผิดครบ 3 ครั้ง ฆาตกรหลบหนี" aria-label="จำนวนครั้งที่ตอบผิด"><span>ตอบผิด</span><i></i><i></i><i></i></div>
+    <button class="vbtn" id="vbtn" type="button"></button>
+    <div class="clock" id="sw">⏱ 00:00</div>
+  </div>
+</header>
+<nav class="tabs" id="tabs" aria-label="ห้อง"></nav>
+<p class="note" id="vnote" hidden>อุปกรณ์นี้ยังไม่มีเสียงภาษาไทย: iPhone/iPad ไปที่ Settings ➔ Accessibility ➔ Spoken Content ➔ Voices ➔ Thai · Android ใช้ Google Text-to-speech ภาษาไทย</p>
+
+<style>
+.stage{padding:8px;position:sticky;top:10px}
+@media(max-width:880px){.stage{position:static}}
+.view{position:relative;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:#15171b}
+.view canvas,.view svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.view canvas{cursor:grab}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;background:rgba(10,12,16,.6)}.load[hidden]{display:none}
+.hint{position:absolute;left:8px;bottom:8px;font-size:11.5px;color:#fff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:6px;pointer-events:none}
+.hsl{display:flex;flex-wrap:wrap;gap:6px;padding:8px 2px 0}.hsl:empty{display:none}
+.hsl button{min-height:36px;font-size:13px;padding:0 12px;border:1.5px solid #ffb300;background:transparent}.hsl button.seen{border-color:var(--ok);color:var(--ok)}
+.vbtn{min-height:34px;font-size:13px;padding:0 12px;border:1px solid var(--line);background:var(--paper)}.vbtn.on{border-color:var(--accent);color:var(--accent)}
+.cap{font-size:12.5px;color:var(--muted);padding:6px 4px 0}
+.hs{cursor:pointer}.hs circle.r{animation:pu 1.6s infinite;transform-box:fill-box;transform-origin:center}
+.hs:hover circle.b,.hs:focus circle.b{fill:#2864d0}
+.hs.seen circle.r{animation:none;opacity:0}
+.idle{animation:bob 2.8s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-1.5px)}}
+.swing{animation:sw 3.4s ease-in-out infinite alternate;transform-origin:240px 0}@keyframes sw{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+.sweat{animation:dp 1.6s ease-in infinite}@keyframes dp{from{transform:translateY(0);opacity:1}to{transform:translateY(12px);opacity:0}}
+.shimmer{animation:sh 2.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}
+.frost{animation:fr 5s ease-in-out infinite}@keyframes fr{50%{opacity:.55}}
+.blink{animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.2}}
+.drive{animation:dv 3s ease-in forwards}@keyframes dv{to{transform:translateX(560px)}}
+.fly{animation:fy 4s 1.2s ease-in forwards}@keyframes fy{to{transform:translate(260px,-130px) rotate(-12deg)}}
+.siren{animation:sr .5s steps(2) infinite}@keyframes sr{50%{fill:#2864d0}}
+.band{transition:all 1.2s}
+</style>
+<div class="layout">
+<section class="card stage"><div class="view"><canvas id="gl" aria-label="ฉาก 3 มิติ"></canvas><svg id="sc" viewBox="0 0 640 370" role="img" aria-label="Case board" style="display:none"></svg><div class="load" id="load" hidden>กำลังโหลดตัวละคร 3D…</div><div class="hint" id="hint">ลากเพื่อหมุนกล้อง · เลื่อนล้อเพื่อซูม</div><button class="fsb" id="fsb" type="button" aria-label="เต็มจอ">⛶ เต็มจอ</button></div><div class="hsl" id="hsl"></div><div class="cap" id="cap"></div></section>
+
+<style>
+.panel{padding:clamp(14px,2.4vw,22px);display:flex;flex-direction:column;gap:12px}
+.obj{display:flex;gap:10px;align-items:flex-start;background:var(--asoft);border-radius:10px;padding:10px 12px;font-size:14px}
+.obj b{color:var(--accent);flex:none}
+.panel h2{font-size:clamp(19px,2.4vw,24px)}
+.muted{color:var(--muted);font-size:13.5px}
+.ev{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ev img{width:100%;max-height:260px;object-fit:contain;background:#111;display:block;cursor:zoom-in}
+.ev div{padding:10px 12px}
+.ev .src{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:transparent;padding:4px 12px 4px 4px;font-size:14px}
+.chip.on{border-color:var(--accent);background:var(--asoft)}
+.chip .k{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px "IBM Plex Mono"}
+.qs{display:flex;flex-direction:column;gap:6px}
+.qb{text-align:start;border:1.5px solid var(--line);background:transparent;padding:8px 12px;font-size:14.5px}
+.qb:hover{border-color:var(--accent)}.qb.asked{color:var(--muted);border-style:dashed}
+.qb.new{border-color:var(--flag);background:var(--flags)}
+.say{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);font-size:15px;min-height:70px;position:relative}
+.say .who{font-weight:600;font-size:13px;color:var(--muted);display:block;margin-bottom:2px}
+.say q{quotes:"“" "”"}
+.nb{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.nb div{border-left:3px solid var(--accent);padding:4px 10px;font-size:14px;background:var(--bg);border-radius:0 8px 8px 0}
+.nb div.red{border-color:var(--flag)}
+.nb small{display:block;color:var(--muted);font-size:12px}
+.go{background:var(--accent);color:#fff;border:0;padding:0 20px;font-weight:600;align-self:flex-start}
+.go.pulse{animation:pu2 1.4s infinite}@keyframes pu2{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent)}}
+.q{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;text-align:start;border:1.5px solid var(--line);background:transparent;padding:8px 12px}
+.opt:hover{border-color:var(--accent)}
+.opt .bx{flex:none;width:20px;height:20px;border:2px solid var(--muted);border-radius:50%}
+.multi .opt .bx{border-radius:5px}
+.opt.sel{border-color:var(--accent);background:var(--asoft)}.opt.sel .bx{border-color:var(--accent);background:var(--accent)}
+.opt.ok{border-color:var(--ok);background:var(--oks)}.opt.bad{border-color:var(--bad);background:var(--bads)}.opt.miss{border-color:var(--flag);border-style:dashed}
+.opt small{display:block;font-size:12.5px;color:var(--muted)}
+.fb{border-radius:10px;padding:10px 12px;font-size:14px;background:var(--oks)}.fb.w{background:var(--bads)}
+.fb .r{font-size:12.5px;color:var(--muted)}
+.big{font:700 clamp(36px,7vw,54px) "IBM Plex Mono";color:var(--accent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:50;padding:16px}
+.zoom img{max-width:100%;max-height:90vh;border-radius:8px}
+.note{margin:0;font-size:12.5px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.act{font:inherit;font-size:13px;border:1px solid var(--line,#d9d4c8);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer}
+.act.done{background:#eef6ef;border-color:#9cc8a5}
+.lab{display:flex;flex-direction:column;gap:6px}.labr{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e3ded2;border-radius:10px;padding:8px 10px;background:#fff}
+.labr small{display:block;color:#6f6f6f;font-size:12.5px;margin-top:2px}.labr.done small{color:#202020}
+.repf{border:1px solid #e3ded2;border-radius:10px;padding:10px;margin:8px 0;background:#fff}
+.ropts,.revs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ro,.re2{font:inherit;font-size:12.5px;border:1px solid #d9d4c8;background:#faf8f3;border-radius:8px;padding:5px 9px;cursor:pointer}
+.ro.on{background:#202020;color:#fff;border-color:#202020}.re2.on{background:#fff3c4;border-color:#d8b23a}
+.db{display:flex;flex-direction:column;gap:8px}.dbf{border-left:4px solid #2b7a3d;background:#fff;padding:8px 10px;border-radius:6px}
+.pickl{max-height:220px;overflow:auto;border-top:1px dashed #d9d4c8;padding-top:6px}.nbw summary{cursor:pointer;list-style:none}.nbw summary::-webkit-details-marker{display:none}
+.reql{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:14px}.reql b{font-size:12.5px;color:var(--muted)}.reql .ok{color:var(--ok)}
+.dbf.warn{border-color:#d88a1a}.dbf.bad{border-color:#c0352b}.dbf small{display:block;color:#6f6f6f;margin:2px 0 4px}
+
+.fsb{position:absolute;top:8px;right:8px;z-index:3;min-height:36px;padding:0 12px;font-size:13px;color:#fff;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35)}
+.fsb:hover{background:rgba(0,0,0,.7)}
+body.fs{overflow:hidden}
+body.fs .top,body.fs .note,body.fs .wrap>p,body.fs footer{display:none}
+body.fs .wrap{max-width:none;padding:0;gap:0}
+body.fs .tabs{position:fixed;z-index:30;top:10px;left:10px;max-width:calc(100% - 470px);padding:6px;border-radius:12px;background:rgba(20,22,26,.55);backdrop-filter:blur(6px)}
+body.fs .tabs button{min-height:36px;background:rgba(255,255,255,.92);color:#202020}body.fs .tabs button.on{background:var(--accent);color:#fff}
+body.fs .layout{position:fixed;inset:0;z-index:20;grid-template-columns:minmax(0,1fr) 440px;gap:0;background:#0d0f12}
+body.fs .stage{position:relative;top:0;height:100vh;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;background:#0d0f12;box-shadow:none}
+body.fs .view{flex:1;aspect-ratio:auto;border-radius:0}
+body.fs .fsb{top:10px}
+body.fs .hsl{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;padding:8px;border-radius:12px;background:rgba(20,22,26,.6);backdrop-filter:blur(6px)}
+body.fs .hsl button{color:#fff;background:rgba(0,0,0,.25)}body.fs .hsl button.seen{color:#8fe0a4;border-color:#8fe0a4}
+body.fs .hint{bottom:auto;top:58px}
+body.fs .cap{display:none}
+body.fs .panel{height:100vh;overflow:auto;border-radius:0;border:0;border-left:1px solid var(--line)}
+@media(max-width:880px){body.fs .layout{grid-template-columns:1fr;grid-template-rows:58vh 42vh}body.fs .stage{height:58vh}body.fs .panel{height:42vh;border-left:0;border-top:1px solid var(--line)}body.fs .tabs{max-width:calc(100% - 150px);flex-wrap:nowrap}body.fs .hsl{max-height:30%;overflow:auto}}
+/* findings card */
+.fc{display:flex;flex-direction:column;gap:10px}
+.fc .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.fc .tag{font-weight:600;letter-spacing:.04em;padding:3px 9px;border-radius:999px;background:var(--asoft);color:var(--accent)}
+.fc .saved{color:var(--ok);font-weight:600}
+.fc h3{font-size:clamp(20px,2.2vw,24px)}
+.fc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.fc li{position:relative;padding:10px 12px 10px 14px;border-radius:10px;background:var(--bg);border-left:3px solid #d8b23a;font-size:15.5px;line-height:1.6}
+.fc .v{font:600 .95em "IBM Plex Mono";background:#fff3c4;color:#5a4300;padding:0 4px;border-radius:4px;white-space:nowrap}
+.limg{display:block;width:100%;max-width:320px;margin-top:6px;border-radius:8px;cursor:zoom-in}
+.limg.epg,.dimg{max-width:100%;border:1px solid #c9d1d9;background:#fff}
+.dimg{display:block;width:100%;margin:6px 0;border-radius:8px;cursor:zoom-in}
+.fc img{width:100%;max-height:280px;object-fit:contain;background:#111;border-radius:10px;cursor:zoom-in}
+.fc .src{font-size:12px;color:var(--muted)}
+.fc .next{display:flex;flex-direction:column;gap:6px}
+.fc .next b{font-size:12.5px;color:var(--muted);font-weight:600}
+.fc .next button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:start;min-height:46px;padding:0 14px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font-size:14.5px;font-weight:500}
+.fc .next button.done{border-color:var(--line);color:var(--muted)}
+.fc .next button.back{border-style:dashed;border-color:var(--line);color:var(--muted)}
+.found{border-top:1px solid var(--line);padding-top:10px}
+.found b{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.found .fl{display:flex;flex-wrap:wrap;gap:6px}
+.found button{min-height:34px;font-size:13px;padding:0 10px;border:1px solid var(--line);background:var(--paper)}
+.found button.cur{border-color:var(--accent);color:var(--accent)}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--accent)}
+.say{border-left:4px solid var(--sc,#999)}
+</style>
+<section class="card panel" id="panel" aria-live="polite"></section>
+</div>
+<p class="note">เคสสมมติ: ชื่อ เหตุการณ์ ผล STR และคำให้การเป็นเรื่องแต่ง · ภาพแผลและ livor เป็นภาพจริงจากสไลด์ lecture (คนละราย ใช้แทนผู้ตาย) · เกณฑ์นิติเวชอ้างอิง SSOT forensic ของคุณ</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>
+{
+/* ======================= CASE DATA ======================= */
+const SUS={
+ A:{n:'ฝน',full:'ฝน · ลูกสาว 26 ปี',r:'พยาบาล รพ.เอกชน · ทายาท',c:'#c2417a',hair:'long'},
+ B:{n:'สมเกียรติ',full:'สมเกียรติ · หุ้นส่วน 55 ปี',r:'หุ้นส่วนโรงงาน 20 ปี',c:'#2f5f8a',hair:'grey'},
+ C:{n:'ตั้ม',full:'ตั้ม · ยามกะดึก 34 ปี',r:'คนงานโรงงาน + ยามกะดึก',c:'#5e7a2e',hair:'short'},
+ D:{n:'มาลี',full:'มาลี · อดีตภรรยา 50 ปี',r:'ผู้รับผลประโยชน์ประกันชีวิต',c:'#8a5a2b',hair:'bun'}};
+
+/* findings: id -> [title, raw text, kind, img?]  kind: f=scene/body, s=statement, x=physical exam, L=lab */
+const CL={
+ f_body:['ศพนั่งพิงเก้าอี้','ชาย 52 ปี นั่งพิงพนัก ศีรษะแหงนไปด้านหลัง · เสื้อโปโลสีฟ้าชุ่มเลือดตั้งแต่อกถึงท้อง · ผิวเย็นเมื่อสัมผัส มีหยดน้ำเกาะผิวและเสื้อ · ขางอตามท่านั่ง','f'],
+ f_rigor:['ข้อต่อ','กราม คอ และข้อศอกแข็ง · สะโพกและเข่ายังงอ-เหยียดได้','f'],
+ f_puddle:['พื้นใต้เก้าอี้','แอ่งน้ำใสใต้เก้าอี้ กว้างราว 1 m · พื้นแทบไม่มีเลือด มีเพียงคราบแห้งเล็กๆ ไม่กี่หยด · หยดน้ำเรียงเป็นทางจางๆ จากประตูเหล็กหลังห้องมาที่เก้าอี้','f'],
+ f_ac:['แอร์','แอร์ผนังเปิดอยู่ ตั้งไว้ 25 °C · รีโมทวางบนโต๊ะ','f'],
+ f_door:['ประตูเหล็กหลังห้อง','ประตูเหล็กไม่ได้ล็อก ป้าย “คลังสินค้า STAFF ONLY” · หยดน้ำบนพื้นมาจากใต้ประตูนี้','f'],
+ f_rear:['หลังประตูเหล็ก','ทางเดินสั้นไปห้องเก็บสินค้าแช่เย็น · เทอร์โมมิเตอร์หน้าห้องแสดง 2 °C · ข้างในมีชั้นวางเหล็กแบบตะแกรง ช่องห่างราว 5 cm · พื้นเปียก มีท่อระบายน้ำกลางห้อง','f'],
+ f_rack:['ชั้นวางเหล็กชั้นล่าง','คราบสีน้ำตาลแดงแห้งเป็นปื้นยาวราว 60 cm บนตะแกรงชั้นล่างสุด (เก็บตัวอย่างแล้ว)','f'],
+ f_print:['รอยบนพื้นห้องเก็บสินค้า','รอยรองเท้าบู๊ทยางเปื้อนเลือดหลายรอยบนพื้น · ตู้บู๊ทสำรองหน้าห้อง ช่องเบอร์ 42 ว่าง 1 ช่อง','f','img/shoeprint.jpg'],
+ f_knife:['ในท่อระบายน้ำ','มีดคมเดียวด้ามไม้ ใบยาว 15 cm กว้าง 2.2 cm ติดอยู่ในตะแกรงท่อ · ใบมีดมีคราบสีน้ำตาลแดง (เก็บแล้ว)','f','img/knife.jpg'],
+ f_rect:['อุณหภูมิทวารหนัก','Rectal 23.0 °C · วัดเวลา 10:00','f'],
+ f_room:['อุณหภูมิอากาศในห้อง','25.0 °C · วัดเวลา 10:00','f'],
+ f_desk:['โต๊ะทำงาน','ลิ้นชักถูกงัด ว่างเปล่า · แก้วกาแฟครึ่งแก้ว เย็นแล้ว · ผงสีขาวเล็กน้อยกระจายบนโต๊ะใกล้ที่วางแก้ว · ประตูมุมห้องเปิดไปห้องเตรียมอาหารเล็กๆ มีอ่างล้างและกาต้มน้ำ · แฟ้ม “ร่างสัญญาโอนหุ้น” ลงวันที่เดือนหน้า','f'],
+ f_powder:['ผงขาวบนโต๊ะ','ผงผลึกสีขาวเล็กน้อย ไม่มีกลิ่นชัด (เก็บแล้ว)','f'],
+ f_coffee:['กาแฟในแก้ว','กาแฟดำครึ่งแก้ว เย็นแล้ว (เก็บแล้ว)','f'],
+ f_sink:['อ่างล้างในห้องเตรียมอาหาร','คราบกาแฟในอ่างและท่อน้ำทิ้ง · กาต้มน้ำยังมีน้ำครึ่งกา · ถังขยะมีซองกาแฟสำเร็จรูป 2 ซอง (เก็บคราบในท่อแล้ว)','f'],
+ f_shelf:['ชั้นแฟ้ม','แฟ้มบัญชี ใบสั่งซื้อปลา ปฏิทินโรงงาน · ไม่พบสิ่งผิดปกติ','f'],
+ f_stab:['แผลที่อก','แผลรูปกระสวยที่อกซ้าย ช่องซี่โครงที่ 4 ห่างเส้นกลางตัว 5 cm · ปลายหนึ่งแหลม อีกปลายทู่ · ขอบเรียบ ไม่มีรอยช้ำรอบแผล · แผลอ้ากว้าง','f','img/stab-gape.jpg'],
+ f_stab2:['แผลที่อก (ประกบขอบแล้ว)','ประกบขอบแผลแล้วยาว 2.4 cm · ทางแผลจากหน้าไปหลัง เฉียงลงล่าง ลึกราว 13 cm ทะลุถุงหุ้มหัวใจถึงหัวใจห้องล่างซ้าย','f','img/stab-approx.jpg'],
+ f_hand:['มือและแขนขวา','แผลขอบเรียบหลายแผลที่หลังมือ นิ้ว และแขนท่อนล่างด้านนอกขวา บางแผลลึกถึงเส้นเอ็น','f','img/defense2.jpg'],
+ f_nails:['ใต้เล็บมือขวา','มีเศษผิวหนังและคราบเลือดใต้เล็บ (เก็บใส่ซองส่งตรวจแล้ว)','f','img/nails.jpg'],
+ f_livor:['แผ่นหลัง','ปื้นสีชมพูแดงสด กดไม่จาง ทั่วด้านหลังของลำตัว ต้นขา และน่อง · มีแถบซีดเป็นเส้นตารางห่างกันราว 5 cm พาดทั่วหลัง · สะบักและก้นตรงจุดที่กดทับเป็นสีซีด · เท้าและมือขวาที่ห้อยข้างเก้าอี้ไม่มีปื้น','f',['img/livor-grid.jpg','img/livor-pink.jpg']],
+ f_livor2:['แผ่นหลัง (30 นาทีต่อมา)','ขอบปื้นเริ่มเปลี่ยนเป็นสีม่วงคล้ำ','f'],
+ f_stomach:['กระเพาะอาหาร','อาหารราว 300 mL ยังเห็นเส้นก๋วยเตี๋ยวและชิ้นกุ้งชัด','f','img/stomach.jpg'],
+ f_cloth:['เสื้อผ้า','เสื้อโปโลขาดตรงตำแหน่งแผล ยาว 2.4 cm ขอบเรียบ · เสื้อชื้นทั้งตัว · กระเป๋าเสื้อมีกระดาษเปียก','f'],
+ f_receipt:['ใบเสร็จในกระเป๋าเสื้อ','ร้านก๋วยเตี๋ยวเจ๊หมวย · 21:34 · ก๋วยเตี๋ยวทะเล ×2 · จ่ายเงินสด','f'],
+ f_chest:['ช่องอก','Hemopericardium ราว 300 mL · left hemothorax ราว 1,200 mL · ถุงหุ้มหัวใจมีรูขาด 1 รู','f','img/chest.jpg'],
+ f_cad:['หัวใจและตับ','หลอดเลือด LAD ตีบราว 50% · ตับมีไขมันแทรกเล็กน้อย','f'],
+ f_blood:['ตัวอย่างเลือด','เก็บเลือดส่งตรวจแล้ว (สั่งตรวจได้ที่ Lab)','f'],
+ /* physical exams of suspects */
+ x_A:['ตรวจร่างกาย: ฝน','คราบสีน้ำตาลแดงจางๆ ที่ปลายแขนเสื้อขวา (เก็บตัวอย่างแล้ว) · มือและแขนไม่มีบาดแผล','x','img/a-sleeve.jpg'],
+ x_B:['ตรวจร่างกาย: สมเกียรติ','ใส่เสื้อแขนยาวติดกระดุมข้อมือ · เมื่อพับแขนเสื้อ: รอยถลอกเป็นเส้นขนาน 3 เส้นที่แขนท่อนล่างขวาด้านใน ยาว 4–6 cm มีสะเก็ดสีแดงเข้มบางๆ · ขุยผิวหนังที่หลุดม้วนรวมไปทางข้อศอก','x','img/b-scratch.jpg'],
+ x_C:['ตรวจร่างกาย: ตั้ม','แผลเป็นเก่ายาวที่หลังมือขวา · กางเกงทำงานมีคราบสีน้ำตาลแดงหลายจุด (เก็บแล้ว) · ใส่บู๊ทเบอร์ 44','x','img/c-scar.jpg'],
+ x_D:['ตรวจร่างกาย: มาลี','นิ้วชี้ซ้ายพันพลาสเตอร์ · เมื่อแกะออก: แผลยาว 1.2 cm ที่ด้านข้างปลายนิ้ว ขอบไม่เรียบ ขอบแผลถลอกและช้ำ มีเนื้อเยื่อเส้นเล็กๆ เชื่อมระหว่างขอบแผล · มีสะเก็ดบางๆ ปิดแผล ยังไม่มีเนื้อเยื่อใหม่ · เล็บนิ้วเดียวกันมีเลือดออกใต้เล็บ · รอยช้ำที่ข้อพับแขนขวา สีเหลืองอมเขียวปนม่วง','x','img/d-bruise.jpg'],
+ /* statements */
+ s_a_found:['ฝน: ตอนพบศพ','“มาถึง 8 โมง 40 พ่อนั่งพิงเก้าอี้ เสื้อเต็มไปด้วยเลือด ตัวเย็นเฉียบ จับชีพจรที่ข้อมือกับคอ แล้วโทรเรียกตำรวจ ไม่ได้ขยับอะไร”','s'],
+ s_a_where:['ฝน: เมื่อวาน','“บ่ายอยู่โรงงานถึงห้าโมง บ่ายสามเข้าห้องเก็บสินค้าเช็กสต๊อก แล้วทำบัญชีคนเดียว · สี่ทุ่มเข้าเวรดึกถึงแปดโมง มีลายเซ็นและเพื่อนพยาบาล 5 คน”','s'],
+ s_a_missing:['ฝน: ของที่หาย','“ลิ้นชักพ่อมีเงินสด 80,000 บาทที่จะจ่ายค่าปลา กับสร้อยทองเส้นใหญ่ หายหมด”','s'],
+ s_a_motive:['ฝน: คนที่มีปัญหากับพ่อ','“พ่อจะโอนหุ้นครึ่งหนึ่งให้หนูเดือนหน้า คุณสมเกียรติไม่พอใจ ทะเลาะกันทุกอาทิตย์ · พี่ตั้มก็ทวงค่าแรงเมื่อวานบ่าย”','s'],
+ s_a_keys:['ฝน: กุญแจห้องเก็บสินค้า','“มี 4 ดอก พ่อ หนู พี่ตั้ม และคุณสมเกียรติ (ขอสำเนาไปเมื่อเดือนก่อน)”','s'],
+ s_a_sleeve:['ฝน: คราบที่แขนเสื้อ','“ตอนจับชีพจรพ่อ แขนเสื้อหนูไปโดนเสื้อพ่อ”','s'],
+ s_b_golf:['สมเกียรติ: กอล์ฟ','“บ่ายโมงถึงหกโมงเย็นตีกอล์ฟที่บางนากับเพื่อน 3 คน ครบ 18 หลุม มีใบเสร็จ · ช่วงห้าโมงที่ตำรวจสงสัยน่ะ ผมอยู่หลุม 16 พอดี”','s'],
+ s_b_night:['สมเกียรติ: หลังจากนั้น','“กลับบ้าน นอนตั้งแต่สามทุ่ม อยู่คนเดียว”','s'],
+ s_b_rel:['สมเกียรติ: ความสัมพันธ์','“หุ้นส่วนกันยี่สิบปี เรื่องหุ้นให้ลูกสาวก็สิทธิ์ของเขา… น่าสงสารนะครับ โดนแทงแบบนั้น”','s'],
+ s_b_log:['สมเกียรติ: เรื่อง logbook','“ลืมไป แวะไปเอาเอกสารในรถ ไม่ได้เข้าออฟฟิศ ไม่ได้เจอใคร”','s'],
+ s_b_receipt:['สมเกียรติ: เรื่องใบเสร็จ','“ไม่รู้เรื่องครับ เขาอาจกินกับใครก็ได้”','s'],
+ s_b_rob:['สมเกียรติ: เรื่องลิ้นชัก','“โจรแน่ๆ แถวนั้นขโมยเยอะ ผมเตือนเขาแล้วว่าอย่าเก็บเงินสด”','s'],
+ s_b_cat:['สมเกียรติ: รอยที่แขน','“แมวที่บ้านข่วนครับ”','s'],
+ s_c_night:['ตั้ม: เมื่อคืน','“กะยาม 20:00–06:00 นั่งป้อมหน้าประตูทั้งคืน จดรถเข้าออกทุกคัน”','s'],
+ s_c_fight:['ตั้ม: เรื่องกับผู้ตาย','“ค้างค่าแรงสองเดือน บ่ายสามผมตะโกนใส่แก แต่ไม่ได้ทำอะไร”','s'],
+ s_c_log:['สมุดจดรถ (logbook)','21:50 รถสมเกียรติเข้า · 23:40 ออก · “ขับเร็ว ไม่ลดกระจก” · 06:00 ตั้มลงกะ ป้อมว่างจนกะเช้ามา 07:00','s'],
+ s_c_scar:['ตั้ม: แผลเป็นที่มือ','“สิบปีก่อนมีเรื่องกับสมเกียรติเรื่องค่าแรง เขาคว้ามีดในโรงงานฟันมือผม เถ้าแก่ห้ามไว้ ไม่ได้แจ้งความ”','s'],
+ s_c_boots:['ตั้ม: บู๊ท','“บู๊ทยางโรงงานแจก ลายพื้นเหมือนกันทุกคู่ ของผมเบอร์ 44 · มีตู้บู๊ทสำรองหน้าห้องเก็บสินค้า ใครหยิบไปใส่ก็ได้”','s'],
+ s_c_blood:['ตั้ม: คราบบนกางเกง','“เลือดปลาครับ ผมแล่ปลาช่วยแผนกตัดแต่งตอนหัวค่ำทุกวัน”','s'],
+ s_b_refuse:['สมเกียรติ: ปฏิเสธเก็บ DNA','“ผมไม่ให้ครับ จะเก็บอะไรจากตัวผมต้องมีหมายศาลก่อน”','s'],
+ s_b_consent:['สมเกียรติ: ยินยอมเก็บ DNA','“…ก็ได้ครับ ทนายบอกว่าถ้าผมไม่ให้โดยไม่มีเหตุผล ศาลจะสันนิษฐานไว้ก่อนว่าผลออกมาเป็นผลร้ายกับผม งั้นเก็บไปเลย ผมไม่ได้ทำอะไรผิด” · หลังแจ้งผลตาม ป.วิ.อ. ม.131/1 สมเกียรติยินยอมให้เก็บเยื่อบุกระพุ้งแก้ม','s'],
+ s_d_pm:['มาลี: เมื่อวานบ่าย','“เดินห้างคนเดียว · 19:30 ซื้อกระเป๋าใบนี้ จ่ายเงินสด 80,000 บาท นี่ใบเสร็จ”','s'],
+ s_d_ins:['มาลี: ประกันชีวิต','“ใช่ ห้าล้าน ลูกสาวก็ได้ด้วย หย่ากันมาแปดปีแล้ว”','s'],
+ s_d_b:['มาลี: เรื่องสมเกียรติ','“เขาเกลียดแมวเข้าไส้ บ้านเขาไม่มีสัตว์เลี้ยงสักตัว”','s'],
+ s_d_night:['มาลี: กลางคืน','“21:00 ถึงตีหนึ่ง ร้องคาราโอเกะกับเพื่อน 4 คน รูปในโทรศัพท์มีเวลาทุกรูป”','s'],
+ s_d_truth:['มาลี: ความจริงเรื่องแผล','“หกโมงครึ่งฉันไปหาเขาที่ออฟฟิศ ขอเงินค่าเทอมลูก เขาหยิบเงินสดแปดหมื่นจากลิ้นชักให้ แล้วเราเถียงกัน เขากระแทกปิดลิ้นชักทับนิ้วฉัน ฉันออกมาหกโมงสี่สิบห้า ตอนนั้นเขายังด่าฉันอยู่เลย… ฉันโกหกเพราะกลัวตำรวจคิดว่าฉันฆ่าเขาเอาเงินกับประกัน”','s'],
+ x_D_lac:['ข้อสรุป: แผลที่นิ้วมาลี','Laceration จากแรงบีบอัดของวัตถุทื่อ ไม่ใช่แผลมีดบาด (incised wound) ➔ ขัดกับคำอ้าง “หั่นผัก”','x'],
+ s_d_gold:['มาลี: ธุรกิจที่บ้าน','“ครอบครัวฉันมีร้านทอง หลังร้านมีห้องชุบทอง”','s'],
+ s_d_cn:['มาลี: ไซยาไนด์','“ใช่… ฉันเอาผงจากห้องชุบทองมาใส่กาแฟเขาตอนเขาก้มหยิบเงินในลิ้นชัก ฉันตั้งใจจริงๆ แต่ฉันไม่ได้อยู่ดูว่าเขาดื่มไหม พอรู้ว่าเขาตายฉันก็กลัว เลยโกหกทุกอย่าง”','s'],
+ x_cn:['ข้อสรุป: ไซยาไนด์','มีคนใส่ KCN ในกาแฟแก้วแรก แต่กาแฟแก้วนั้นถูกเททิ้งลงอ่าง ผู้ตายไม่ได้ดื่ม (เลือดไม่พบ cyanide) · KCN ใช้ในงานชุบทอง','x'],
+ s_d_mark:['มาลี: แผลและรอยช้ำ','“หั่นผักเมื่อเช้า · แขนกระแทกประตูรถเมื่อวานซืน”','s']
+};
+
+/* hotspots: [id, x, y, label, finding] — scene & autopsy; lab is a menu */
+const HS={
+ scene:[['h1',0,0,'ศพบนเก้าอี้','f_body'],['h2',0,0,'พื้นใต้เก้าอี้','f_puddle'],['h5',0,0,'วัดอุณหภูมิทวารหนัก','f_rect'],['h6',0,0,'วัดอุณหภูมิห้อง','f_room'],['h3',0,0,'แอร์','f_ac'],['h4',0,0,'ประตูเหล็กหลังห้อง','f_door'],['h7',0,0,'โต๊ะทำงาน','f_desk'],['h8',0,0,'ชั้นแฟ้ม','f_shelf']],
+ autopsy:[['p7',0,0,'เสื้อผ้า','f_cloth'],['p1',0,0,'แผลที่อก','f_stab'],['p2',0,0,'มือและแขนขวา','f_hand'],['p8',0,0,'เล็บ','f_nails'],['p3',0,0,'พลิกดูหลัง','f_livor'],['p5',0,0,'ข้อต่อ','f_rigor'],['p9',0,0,'เปิดช่องอก','f_chest'],['p6',0,0,'กระเพาะ','f_stomach'],['p10',0,0,'หัวใจและตับ','f_cad'],['p4',0,0,'เก็บเลือด','f_blood']],
+ lab:[]
+};
+/* follow-up actions on a finding: [label, finding] */
+const ACT={
+ f_body:[['ลองขยับข้อต่อ','f_rigor']],
+ f_door:[['เปิดเข้าไปดู','f_rear']],
+ f_desk:[['เก็บผงขาวส่งตรวจ','f_powder'],['เก็บกาแฟในแก้วส่งตรวจ','f_coffee'],['ดูห้องเตรียมอาหาร','f_sink']],
+ f_rear:[['ตรวจชั้นวาง','f_rack'],['ตรวจพื้น','f_print'],['ค้นท่อระบายน้ำ','f_knife']],
+ f_stab:[['ประกบขอบแผลแล้ววัด','f_stab2']],
+ f_livor:[['เปิดผิวไว้ 30 นาทีแล้วดูอีกครั้ง','f_livor2']],
+ f_cloth:[['หยิบกระดาษในกระเป๋าเสื้อ','f_receipt']]
+};
+const SRC={'img/stab.jpg':'ภาพจริง lecture (คนละราย ใช้แทนผู้ตาย)','img/defense.jpg':'ภาพจริง lecture (คนละราย ใช้แทนผู้ตาย)','img/livor-back.jpg':'ภาพจริง lecture: ตัวอย่างปื้นที่หลัง (สีในเคสนี้สดกว่า)'};
+
+/* lab tests: id -> [name, sample needed (finding), result(fn)] */
+const STRIMG=s=>['img/str-ev.png','img/str-v.png',...['A','B','C','D'].filter(k=>s.ref[k]).map(k=>'img/str-'+k+'.png')];
+const LABIMG={L_micro:'img/fish-rbc.jpg',L_lum:'img/c-pants-luminol.jpg',L_str:STRIMG};
+const LAB={
+ L_cohb:['COHb ในเลือด','f_blood',()=>'COHb 2%'],
+ L_cn:['Cyanide ในเลือด','f_blood',()=>'ไม่พบ cyanide'],
+ L_alc:['แอลกอฮอล์ในเลือด','f_blood',()=>'15 mg/dL'],
+ L_str:['STR ใต้เล็บผู้ตาย','f_nails',s=>{const n={A:'ฝน',B:'สมเกียรติ',C:'ตั้ม',D:'มาลี'};const refs=Object.keys(n).filter(k=>s.ref[k]);
+   return'ได้ electropherogram 5 ตำแหน่ง (AMEL + 4 STR) ของตัวอย่างใต้เล็บ และ reference ผู้ตาย · Lab ไม่สรุปผลให้ ต้องอ่านเทียบเอง · peak เล็กๆ หน้า allele (<15%) คือ stutter ไม่นับเป็น allele'+(refs.length?' · Reference ที่มีแล้ว: '+refs.map(k=>n[k]).join(', '):' · ยังไม่มี DNA อ้างอิงผู้ต้องสงสัย (ขอเก็บได้ที่ห้องสัมภาษณ์)')}],
+ L_powder:['ผงขาวบนโต๊ะ','f_powder',()=>'Potassium cyanide (KCN)'],
+ L_coffee:['Cyanide ในกาแฟในแก้ว','f_coffee',()=>'ไม่พบ cyanide'],
+ L_sink:['Cyanide ในคราบท่ออ่างล้าง','f_sink',()=>'พบ cyanide ปริมาณเล็กน้อยปนคราบกาแฟ'],
+ L_rack:['คราบบนชั้นวาง','f_rack',()=>'เลือดมนุษย์ · STR ตรงกับผู้ตาย'],
+ L_knife:['คราบบนใบมีด','f_knife',()=>'เลือดมนุษย์ ตรงกับผู้ตาย · ไม่พบลายนิ้วมือบนด้าม'],
+ L_print:['เทียบรอยบู๊ท','f_print',s=>'ลายก้างปลาตรงกับบู๊ทรุ่นที่โรงงานแจก · ขนาดรอย = เบอร์ 42'+(s.clues.includes('x_C')?' · บู๊ทของตั้มเบอร์ 44 ลายสึกต่างกัน':'')],
+ L_lum:['Luminol คราบบนกางเกงตั้ม','x_C',()=>'เรืองแสงสีฟ้าหลายจุด (บวก)'],
+ L_km:['Kastle–Meyer คราบบนกางเกงตั้ม','x_C',()=>'บวก (มีฮีมโกลบิน)'],
+ L_rsid:['RSID-Blood คราบบนกางเกงตั้ม','x_C',()=>'ลบ'],
+ L_micro:['สเมียร์คราบบนกางเกงตั้ม','x_C',()=>'เม็ดเลือดแดงรูปไข่ มีนิวเคลียส'],
+ L_sleeve:['คราบที่แขนเสื้อฝน','x_A',()=>'เลือดมนุษย์ ตรงกับผู้ตาย']
+};
+
+/* interviews: q: [id, question, answer, finding, mood('c'|'n'), needFinding] */
+const IV={
+ A:[['a1','คุณพบศพตอนไหน เห็นอะไรบ้าง','หนูลงเวรแล้วมาถึงออฟฟิศ 8 โมง 40 ค่ะ พ่อนั่งพิงเก้าอี้ เสื้อเต็มไปด้วยเลือด ตัวเย็นเฉียบ หนูจับชีพจรที่ข้อมือกับคอ แล้วก็โทรเรียกตำรวจ ไม่ได้ขยับอะไรเลยค่ะ','s_a_found','c'],
+    ['a2','เมื่อวานคุณอยู่ที่ไหนบ้าง','บ่ายอยู่โรงงานจนห้าโมงเย็นค่ะ บ่ายสามเข้าห้องเก็บสินค้าไปเช็กสต๊อกให้พ่อ แล้วนั่งทำบัญชีคนเดียว… สี่ทุ่มเข้าเวรดึกถึงแปดโมงเช้า มีลายเซ็นเข้าเวร เพื่อนพยาบาลอีกห้าคนอยู่ด้วยทั้งคืน','s_a_where','c'],
+    ['a3','มีอะไรหายจากออฟฟิศไหม','ลิ้นชักพ่อมีเงินสดแปดหมื่นที่จะเอาไปจ่ายค่าปลา กับสร้อยทองเส้นใหญ่ที่พ่อถอดเก็บไว้… หายหมดเลยค่ะ','s_a_missing','n'],
+    ['a4','มีใครมีปัญหากับพ่อคุณไหม','พ่อจะโอนหุ้นครึ่งหนึ่งให้หนูเดือนหน้า คุณสมเกียรติไม่พอใจมาก ทะเลาะกับพ่อทุกอาทิตย์… พี่ตั้มก็มาทวงค่าแรงกับพ่อเมื่อวานบ่าย','s_a_motive','c'],
+    ['a5','ใครมีกุญแจห้องเก็บสินค้าบ้าง','สี่ดอกค่ะ พ่อ หนู พี่ตั้ม แล้วก็คุณสมเกียรติ เขามาขอสำเนาไปเมื่อเดือนก่อน บอกจะมาตรวจสต๊อกเอง','s_a_keys','c','f_rear'],
+    ['a6','คราบที่ปลายแขนเสื้อคุณมาจากไหน','ตอนจับชีพจรพ่อค่ะ แขนเสื้อหนูไปโดนเสื้อพ่อ… หนูไม่ได้คิดอะไรเลยตอนนั้น','s_a_sleeve','n','x_A']],
+ B:[['b1','เมื่อวานคุณอยู่ที่ไหน','บ่ายโมงถึงหกโมงเย็นผมตีกอล์ฟที่บางนากับเพื่อนสามคน ครบสิบแปดหลุม นี่ใบเสร็จครับ ถามเพื่อนผมได้เลย… ช่วงห้าโมงที่ตำรวจสงสัยน่ะ ผมอยู่หลุมสิบหกพอดี','s_b_golf','c'],
+    ['b2','หลังจากตีกอล์ฟเสร็จล่ะ','กลับบ้านครับ นอนตั้งแต่สามทุ่ม อยู่คนเดียว','s_b_night','c'],
+    ['b3','ความสัมพันธ์กับผู้ตายเป็นอย่างไร','เราเป็นหุ้นส่วนกันยี่สิบปี เรื่องหุ้นให้ลูกสาวก็สิทธิ์ของเขา ผมไม่ได้ติดใจ… น่าสงสารนะครับ โดนแทงแบบนั้น','s_b_rel','c'],
+    ['b4','สมุดจดรถบอกว่ารถคุณเข้าโรงงาน 21:50 ออก 23:40','อ๋อ… ผมลืมไปครับ แวะไปเอาเอกสารที่ลืมไว้ในรถ ไม่ได้เข้าออฟฟิศ ไม่ได้เจอใครเลย','s_b_log','n','s_c_log'],
+    ['b5','ในกระเป๋าเสื้อผู้ตายมีใบเสร็จก๋วยเตี๋ยว 21:34 สองชาม','ผมไม่รู้เรื่องครับ เขาอาจกินกับใครก็ได้','s_b_receipt','n','f_receipt'],
+    ['b6','ลิ้นชักผู้ตายถูกงัด เงินกับสร้อยหาย','โจรแน่ๆ ครับ แถวนั้นขโมยเยอะ ผมเตือนเขาแล้วว่าอย่าเก็บเงินสดไว้ในออฟฟิศ','s_b_rob','c','f_desk'],
+    ['b7','รอยที่แขนคุณมาจากไหน','แมวที่บ้านข่วนครับ ตัวมันซนมาก','s_b_cat','n','x_B']],
+ C:[['c1','เมื่อคืนคุณทำอะไร','ผมเข้ากะยามสองทุ่มถึงหกโมงเช้าครับ นั่งป้อมหน้าประตูทั้งคืน รถเข้าออกผมจดลงสมุดทุกคัน','s_c_night','c'],
+    ['c2','คุณมีเรื่องกับผู้ตายไหม','…ครับ เถ้าแก่ค้างค่าแรงผมสองเดือน บ่ายสามเมื่อวานผมตะโกนใส่แก แต่ผมไม่ได้ทำอะไรแกนะครับ ผมสาบานได้','s_c_fight','n'],
+    ['c3','ขอดูสมุดจดรถเมื่อคืน','นี่ครับ… สามทุ่มห้าสิบรถคุณสมเกียรติเข้า ห้าทุ่มสี่สิบออก ขับเร็ว ไม่ลดกระจก · หกโมงผมลงกะ ป้อมว่างจนคนกะเช้ามาเจ็ดโมง','s_c_log','c'],
+    ['c4','รองเท้าที่ใส่ทำงานเป็นแบบไหน','บู๊ทยางที่โรงงานแจกครับ ลายพื้นเหมือนกันทุกคู่ ของผมเบอร์ 44 · มีตู้บู๊ทสำรองอยู่หน้าห้องเก็บสินค้า ใครจะหยิบไปใส่ก็ได้','s_c_boots','c'],
+    ['c6','แผลเป็นที่หลังมือคุณ','สิบปีก่อนผมมีเรื่องกับคุณสมเกียรติเรื่องค่าแรง เขาคว้ามีดในโรงงานฟันมือผม เถ้าแก่เข้ามาห้ามไว้ ผมไม่ได้แจ้งความ','s_c_scar','n','x_C'],
+    ['c5','คราบบนกางเกงคุณคืออะไร','เลือดปลาครับ! ผมแล่ปลาช่วยแผนกตัดแต่งตอนหัวค่ำทุกวัน','s_c_blood','n','x_C']],
+ D:[['d1','เมื่อวานบ่ายคุณอยู่ที่ไหน','เดินห้างคนเดียวค่ะ ไม่มีใครเห็นหรอก… หนึ่งทุ่มครึ่งซื้อกระเป๋าใบนี้ จ่ายเงินสดแปดหมื่น นี่ใบเสร็จ','s_d_pm','n'],
+    ['d2','คุณเป็นผู้รับผลประโยชน์ประกันชีวิตใช่ไหม','ใช่ค่ะ ห้าล้าน แต่ลูกสาวก็ได้ด้วย ถามแบบนี้หมายความว่ายังไงคะ ฉันหย่ากับเขามาแปดปีแล้ว','s_d_ins','n'],
+    ['d3','คุณรู้จักคุณสมเกียรติดีแค่ไหน','รู้จักดีสิคะ เกลียดแมวเข้าไส้ บ้านเขาไม่มีสัตว์เลี้ยงสักตัว','s_d_b','c'],
+    ['d4','ตอนกลางคืนคุณอยู่ที่ไหน','สามทุ่มถึงตีหนึ่งร้องคาราโอเกะกับเพื่อนสี่คนค่ะ นี่รูปในโทรศัพท์ เวลาขึ้นทุกรูป','s_d_night','c'],
+    ['d5','แผลที่นิ้วกับรอยช้ำที่แขน','หั่นผักเมื่อเช้าค่ะ มีดลื่นบาดนิ้ว ส่วนแขนกระแทกประตูรถเมื่อวานซืน','s_d_mark','n','x_D'],
+    ['d7','ที่บ้านคุณทำธุรกิจอะไร','ร้านทองของครอบครัวค่ะ หลังร้านมีห้องชุบทอง ทำไมเหรอคะ','s_d_gold','c'],
+    ['d8','ผงขาวบนโต๊ะผู้ตายคือโพแทสเซียมไซยาไนด์ และพบในท่ออ่างล้างกาแฟ','…(ร้องไห้) ใช่… ฉันเอาผงจากห้องชุบทองมาใส่กาแฟเขาตอนเขาก้มหยิบเงินในลิ้นชัก ฉันตั้งใจจริงๆ แต่ฉันไม่ได้อยู่ดูว่าเขาดื่มไหม พอรู้ว่าเขาตายฉันก็กลัว เลยโกหกทุกอย่าง','s_d_cn','n','x_cn'],
+    ['d6','แผลที่นิ้วคุณไม่ใช่แผลมีดบาด เป็นแผลจากของทื่อบีบอัด','…(เงียบไปนาน) ก็ได้ค่ะ หกโมงครึ่งฉันไปหาเขาที่ออฟฟิศ ขอเงินค่าเทอมลูก เขาหยิบเงินสดแปดหมื่นจากลิ้นชักให้ แล้วเราก็เถียงกัน เขากระแทกปิดลิ้นชักทับนิ้วฉัน ฉันออกมาหกโมงสี่สิบห้า ตอนนั้นเขายังยืนด่าฉันอยู่เลย… ฉันโกหกเพราะกลัวตำรวจคิดว่าฉันฆ่าเขาเอาเงินกับประกัน','s_d_truth','n','x_D_lac']]
+};
+
+/* final report */
+const REP=[
+ {id:'tod',q:'เวลาตาย',opts:['14:00–18:00','18:00–21:00','21:30–00:30','03:00–06:00'],ans:2,
+  need:[['f_receipt','f_stomach'],['f_rect','f_room','f_livor','f_livor2','f_rigor','f_rear','f_rack']],
+  why:'ใบเสร็จ 21:34 + อาหารยังไม่ย่อย ➔ ตายไม่นานหลังมื้อ 21:34 · Rectal 23 °C ต่ำกว่าห้อง 25 °C, livor สีชมพูสด, rigor ช้า ➔ ศพเคยอยู่ที่เย็นจัด สูตร (37 − T) + 3 จึงใช้ไม่ได้ (ได้ 17 ชม. ➔ 17:00 ซึ่งเป็นเวลาปลอม)'},
+ {id:'move',q:'ตำแหน่งศพ',opts:['ตายบนเก้าอี้ในออฟฟิศ ไม่ถูกย้าย','ถูกเก็บในที่เย็นนอนหงายหลายชั่วโมง แล้วถูกนำมาจัดท่านั่ง','ตายในท่านั่งในห้องเก็บสินค้า'],ans:1,
+  need:[['f_livor','f_rack','f_rear','f_puddle','f_print']],
+  why:'Livor อยู่ด้านหลังทั้งตัวตามท่านอนหงาย ไม่ลงที่เท้า/ขาส่วนล่างตามท่านั่ง (discordant) + ลายตารางตรงกับชั้นวางเหล็ก + เลือดผู้ตายบนชั้นวาง ➔ นอนหงายบนชั้นวางจน livor fixed แล้วถูกย้าย'},
+ {id:'weap',q:'อาวุธ',opts:['มีดคมเดียว','มีดสองคม','ไขควง','ของแหลมไม่มีคม'],ans:0,
+  need:[['f_stab','f_stab2','f_knife','f_cloth']],
+  why:'แผลปลายแหลมหนึ่ง ทู่หนึ่ง ขอบเรียบ ➔ มีดคมเดียว · ตรงกับมีดแล่ปลาในท่อ (กว้าง 2.2 cm, ยาว 15 cm > ทางแผล 13 cm)'},
+ {id:'man',q:'Manner of death',opts:['ฆาตกรรม','ฆ่าตัวตาย','อุบัติเหตุ'],ans:0,
+  need:[['f_hand','f_stab2','f_cloth','f_knife','f_print']],
+  why:'Defense wounds ที่มือ · แทงผ่านเสื้อ · ศพถูกย้ายและอาวุธถูกทิ้ง ➔ ไม่ใช่ฆ่าตัวตาย'},
+ {id:'who',q:'ผู้ก่อเหตุ',opts:['ฝน','สมเกียรติ','ตั้ม','มาลี'],ans:1,
+  need:[['L_str','x_B']],
+  why:'DNA แปลกปลอม (minor) ใต้เล็บตรงกับสมเกียรติทุก locus + รอยข่วนที่แขนอายุสอดคล้องกับคืนเกิดเหตุ ขุยผิวหนังบอกทิศทางการข่วน · logbook ยืนยันว่าเขาอยู่โรงงาน 21:50–23:40 · alibi กอล์ฟอยู่ผิดช่วงเวลา'}
+];
+const BAD={
+ A:['ฝนถูกจับ','ทนายของฝนนำลายเซ็นเข้าเวรและพยาบาล 5 คนมาแสดงว่าเธออยู่โรงพยาบาลตลอดช่วง 22:00–08:00 · DNA ของฝนใต้เล็บพ่อมีปริมาณน้อยมาก (minor profile) สอดคล้องกับการสัมผัสตอนจับชีพจร ไม่ใช่การต่อสู้ · ศาลยกฟ้อง ส่วนฆาตกรตัวจริงยังลอยนวล'],
+ C:['ตั้มถูกจับ','คราบบนกางเกงตั้ม Kastle–Meyer บวก แต่ RSID-Blood ลบ และเม็ดเลือดแดงมีนิวเคลียส ➔ เลือดปลา ไม่ใช่เลือดคน · รอยในห้องเก็บสินค้าเบอร์ 42 แต่ตั้มใส่ 44 · ตั้มนั่งป้อมจดรถทั้งคืน · ศาลยกฟ้อง'],
+ D:['มาลีถูกจับ','เงินสด 80,000 บาทที่มาลีจ่ายตอน 19:30 ฟังดูน่าสงสัย แต่เวลาตายจริงคือ 21:30–00:30 ซึ่งมาลีร้องคาราโอเกะกับเพื่อน 4 คน · รอยช้ำสีเหลืองอมเขียวเก่ากว่าคืนเกิดเหตุ · ศาลยกฟ้อง'],
+ B_tod:['ทนายชนะคดี','คุณระบุว่าสมเกียรติเป็นฆาตกร แต่เวลาตายในรายงานยังเป็นช่วงที่เขามี alibi กอล์ฟ 18 หลุม พร้อมพยาน 3 คน · ทนายใช้รายงานของคุณเองหักล้าง · ศาลยกฟ้อง']
+};
+
+/* ======================= STATE ======================= */
+const fresh=()=>({room:'scene',seen:{},asked:{},clues:[],ref:{},labs:{},done:{},strikes:0,score:0,sus:'A',last:null,end:null});
+let S=fresh();
+try{const t=JSON.parse(localStorage.getItem('fsim5'));if(t&&t.seen&&t.done)S=t}catch(e){}
+const save=()=>{try{localStorage.setItem('fsim5',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function addClue(id){if(id&&!S.clues.includes(id))S.clues.push(id)}
+const ROOMS=[['scene','ที่เกิดเหตุ'],['autopsy','ห้องชันสูตร'],['iv','ห้องสัมภาษณ์'],['lab','Lab'],['board','สมุดคดี / สรุปคดี']];
+
+/* ======================= 3D (three.js r147 + rigged characters) ======================= */
+const G3={ok:!!window.THREE,model:null,clips:{},loading:false};window.G3=G3;
+if(G3.ok)THREE.ColorManagement.legacyMode=false;
+const SKIN=0xe2ad8b,PALE=0xcdbfb4;
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:0},o));
+function mk(geo,m,x=0,y=0,z=0,p){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;if(p)p.add(o);return o}
+const box=(w,h,d,c,x,y,z,p,o)=>mk(new THREE.BoxGeometry(w,h,d),typeof c==='object'?c:mat(c,o),x,y,z,p);
+const cyl=(rt,rb,h,c,x,y,z,p,o)=>mk(new THREE.CylinderGeometry(rt,rb,h,24),typeof c==='object'?c:mat(c,o),x,y,z,p);
+const sph=(r,c,x,y,z,p,o)=>mk(new THREE.SphereGeometry(r,24,16),typeof c==='object'?c:mat(c,o),x,y,z,p);
+/* procedural textures */
+function ctex(w,h,draw,rep=[1,1]){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);return t}
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+function noise(g,w,h,base,amp,n=6000,sz=2){g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){const v=(rnd()-.5)*amp;g.fillStyle=v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;g.fillRect(rnd()*w,rnd()*h,sz*rnd()+1,sz*rnd()+1)}}
+const TX={};
+function T(name){if(TX[name])return TX[name];let t;
+  if(name==='concrete')t=ctex(512,512,(g,w,h)=>{noise(g,w,h,'#8d9694',.12,14000,3);g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=2;g.strokeRect(0,0,w,h)},[4,3]);
+  if(name==='tile')t=ctex(512,512,(g,w,h)=>{noise(g,w,h,'#c3cfd1',.06,5000,2);g.strokeStyle='#9fb0b3';g.lineWidth=4;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*128,0);g.lineTo(i*128,h);g.stroke();g.beginPath();g.moveTo(0,i*128);g.lineTo(w,i*128);g.stroke()}},[3,3]);
+  if(name==='wood')t=ctex(512,256,(g,w,h)=>{g.fillStyle='#7a5536';g.fillRect(0,0,w,h);for(let i=0;i<90;i++){g.strokeStyle=`rgba(${40+rnd()*40},${25+rnd()*20},10,${.15+rnd()*.25})`;g.lineWidth=1+rnd()*2;g.beginPath();const y=rnd()*h;g.moveTo(0,y);for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x/60+i)*4);g.stroke()}});
+  if(name==='wall')t=ctex(512,512,(g,w,h)=>noise(g,w,h,'#d6dedc',.05,9000,3),[3,2]);
+  if(name==='wallDark')t=ctex(512,512,(g,w,h)=>noise(g,w,h,'#3a3e45',.08,9000,3),[2,2]);
+  if(name==='metal')t=ctex(256,256,(g,w,h)=>{g.fillStyle='#b8c2c6';g.fillRect(0,0,w,h);for(let i=0;i<400;i++){g.strokeStyle=`rgba(255,255,255,${rnd()*.25})`;g.beginPath();const y=rnd()*h;g.moveTo(0,y);g.lineTo(w,y+rnd()*2);g.stroke()}});
+  if(name==='asphalt')t=ctex(512,512,(g,w,h)=>noise(g,w,h,'#3b3f46',.14,20000,2),[8,3]);
+  if(name==='ceramic')t=ctex(256,256,(g,w,h)=>{noise(g,w,h,'#eef3f3',.04,2000,2);g.strokeStyle='#cfdadb';g.lineWidth=3;g.strokeRect(0,0,w,h)},[6,3]);
+  return TX[name]=t}
+const tm=(name,o={})=>new THREE.MeshStandardMaterial(Object.assign({map:T(name),roughness:.85},o));
+function tex(lines,w=512,h=256,bg='#ffffff',fg='#202020',size=64,draw){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,w,h);if(draw)draw(g,w,h);
+  g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((l,i)=>{g.font=`600 ${size}px "IBM Plex Sans Thai","IBM Plex Mono",sans-serif`;g.fillText(l,w/2,h/2+(i-(lines.length-1)/2)*size*1.15)});
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;
+}
+function sign(lines,w,h,x,y,z,p,bg,fg,size,ry=0){const m=new THREE.MeshBasicMaterial({map:tex(lines,512,Math.round(512*h/w),bg,fg,size),toneMapped:false});const o=mk(new THREE.PlaneGeometry(w,h),m,x,y,z,p);o.castShadow=false;o.rotation.y=ry;return o}
+function label(text,col){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex([text],128,128,'rgba(0,0,0,0)','#fff',70,(g)=>{g.fillStyle=col;g.beginPath();g.arc(64,64,52,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=8;g.stroke()}),depthTest:false,toneMapped:false}));sp.scale.set(.22,.22,1);sp.renderOrder=9;return sp}
+/* ---------- characters ---------- */
+const POSE={
+ sitTable:{LeftUpLeg:[-1.5,0,0],RightUpLeg:[-1.5,0,0],LeftLeg:[1.5,0,0],RightLeg:[1.5,0,0],LeftArm:[.9,0,-1.1],RightArm:[.9,0,1.1],LeftForeArm:[0,0,-1.2],RightForeArm:[0,0,1.2]},
+ sitDead:{LeftUpLeg:[-1.5,0,.08],RightUpLeg:[-1.5,0,-.08],LeftLeg:[1.45,0,0],RightLeg:[1.45,0,0],LeftArm:[0,0,-1.2],RightArm:[0,0,1.2],Neck:[.5,0,.2],Head:[.3,0,0],Spine:[.15,0,0]},
+ lie:{LeftArm:[0,0,-1.25],RightArm:[0,0,1.25],LeftForeArm:[0,0,-.1],RightForeArm:[0,0,.1]},
+ cuffed:{LeftArm:[.5,0,-1.15],RightArm:[.5,0,1.15],LeftForeArm:[0,0,-.9],RightForeArm:[0,0,.9],Neck:[.35,0,0]}
+};
+const mixers=[];
+function blockPerson(col){const g=new THREE.Group();cyl(.16,.18,.6,col,0,1.15,0,g);sph(.12,SKIN,0,1.62,0,g);[-.09,.09].forEach(x=>cyl(.07,.06,.84,0x38404a,x,.42,0,g));return g}
+const CHAR={A:'fon',B:'somkiat',C:'tum',D:'malee',V:'victim',VA:'autopsy',P:'police',S:'student',H:'assistant',tey:'tey',pop:'pop',pang:'pang'};
+function humanM(who,{pose=null,anim='idle',tag=null,col}){
+  if(who==='T')who=(S.teacher||'tey');
+  const C=G3.chars[who],wrap=new THREE.Group();const m=THREE.SkeletonUtils.clone(C.scene);wrap.add(m);
+  m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});
+  const bones={};m.traverse(o=>{if(o.isBone)bones[o.name.replace('mixamorig','')]=o});
+  const mixer=new THREE.AnimationMixer(m),acts={},cl=C.clips,sit=pose==='sitTable'||pose==='sitDead';
+  if(who==='S'&&cl.Stand_and_Chat&&!cl.calmIdle)cl.calmIdle=THREE.AnimationUtils.subclip(cl.Stand_and_Chat,'calm',120,154,30);
+  const map={idle:sit?(cl.sitIdle||cl.Chair_Sit_Idle_F||cl.Chair_Sit_Idle_M):(who==='S'&&cl.calmIdle)?cl.calmIdle:cl.Stand_and_Chat,walk:cl.Walking,run:cl.Running,agree:cl.Sitting_Answering_Questions,headShake:cl.Sit_Finger_Wag_No};
+  for(const k in map)if(map[k])acts[k]=mixer.clipAction(map[k]);
+  if(pose==='cuffed'&&acts.idle){acts.idle.timeScale=0}
+  let post=null;
+  if(pose==='sitDead'){const ci=cl.Chair_Sit_Idle_M||cl.Chair_Sit_Idle_F;if(ci){acts.idle=mixer.clipAction(ci);acts.idle.timeScale=0}anim='idle';post=b=>{if(b.Neck)b.Neck.rotation.x-=.45;if(b.Head)b.Head.rotation.x-=.35;if(b.Spine2)b.Spine2.rotation.x-=.12;if(b.RightArm)b.RightArm.rotation.z-=.25}}
+  if(pose==='lie'){anim=null;for(const k in acts)acts[k]=null;LIE(bones)}
+  if((sit||who==='S')&&acts.idle)acts.idle.setLoop(THREE.LoopPingPong,Infinity);
+  mixer.addEventListener('finished',e=>{const u=wrap.userData;if(e.action!==u.acts[u.cur]&&u.acts.idle){u.acts.idle.reset().play();e.action.crossFadeTo(u.acts.idle,.5,false)}});
+  if(anim&&acts[anim])acts[anim].play();
+  if(tag){const l=label(tag,col_hex(col));l.position.set(0,1.95,0);wrap.add(l)}
+  if(who==='S'){post=b=>{for(const k of ['LeftHand','RightHand'])if(b[k])b[k].quaternion.identity()}}
+  let mx=mixer;
+  if(pose==='sitDead'){mixer.update(0);if(post)post(bones);post=null;mx=null}
+  wrap.userData={m,bones,mixer:mx,acts,pose:null,post,cur:anim,meshy:true,sit};
+  mixers.push(wrap);return wrap;
+}
+function human(col,{pose=null,anim='idle',skin=null,tag=null,who=null}={}){
+  if(who&&G3.chars&&(G3.chars[who]||(who==='T'&&G3.chars[S.teacher||'tey'])))return humanM(who,{pose,anim,tag,col});
+  const wrap=new THREE.Group();
+  if(!G3.model){wrap.add(blockPerson(col));wrap.userData={};return wrap}
+  const m=THREE.SkeletonUtils.clone(G3.model);wrap.add(m);
+  m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.material=o.material.clone();
+    if(/Surface/i.test(o.name)){o.material.color=new THREE.Color(col);o.material.roughness=.6;o.material.metalness=.05}
+    else{o.material.color=new THREE.Color(skin||0x2a2d33);o.material.roughness=.5}}});
+  const bones={};m.traverse(o=>{if(o.isBone)bones[o.name.replace('mixamorig','')]=o});
+  const mixer=new THREE.AnimationMixer(m),acts={};
+  ['idle','walk','run'].forEach(n=>{if(G3.clips[n])acts[n]=mixer.clipAction(G3.clips[n])});
+  ['agree','headShake','sad_pose','sneak_pose'].forEach(n=>{if(G3.clips[n]){const a=mixer.clipAction(G3.clips[n]);a.setEffectiveWeight(0);a.play();acts[n]=a}});
+  if(anim&&acts[anim])acts[anim].play();
+  if(tag){const l=label(tag,col_hex(col));l.position.set(0,2.05,0);wrap.add(l)}
+  wrap.userData={m,bones,mixer,acts,pose:pose?POSE[pose]:null,cur:anim};
+  mixers.push(wrap);return wrap;
+}
+const col_hex=c=>'#'+new THREE.Color(c).getHexString();
+function gesture(h,name,once=true){const a=h.userData.acts&&h.userData.acts[name];if(!a)return;if(h.userData.meshy){const u=h.userData,from=u.acts[u.cur];a.reset();a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=false;a.timeScale=name==='agree'?1.2:1;a.play();if(from&&from!==a)from.crossFadeTo(a,.4,false);return}a.reset();a.setEffectiveWeight(1);a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);a.play()}
+function setW(h,name,w){const a=h.userData.acts&&h.userData.acts[name];if(a)a.setEffectiveWeight(w)}
+function switchAnim(h,name){const u=h.userData;if(!u.acts||u.cur===name||!u.acts[name])return;const from=u.acts[u.cur];const to=u.acts[name];to.reset().play();if(from)from.crossFadeTo(to,.3,false);u.cur=name}
+function hotspot(id,x,y,z,p){
+  const m=new THREE.MeshBasicMaterial({color:0xffb300,transparent:true,opacity:.95,depthTest:false,toneMapped:false});
+  const s=mk(new THREE.SphereGeometry(.06,16,12),m,x,y,z,p);s.castShadow=false;s.renderOrder=10;
+  const ring=mk(new THREE.RingGeometry(.09,.115,32),new THREE.MeshBasicMaterial({color:0xffe082,transparent:true,opacity:.85,side:THREE.DoubleSide,depthTest:false,toneMapped:false}),0,0,0,s);ring.castShadow=false;ring.renderOrder=10;
+  s.userData={h:id,ring};return s;
+}
+function shadowLight(l,size=6){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.bias=-.0004;l.shadow.normalBias=.02;if(l.shadow.camera.left!==undefined){const c=l.shadow.camera;c.left=-size;c.right=size;c.top=size;c.bottom=-size;c.near=.5;c.far=20}return l}
+function mist(p,x,y,z,n=26,col=0xdff2ff){const g=new THREE.Group();g.position.set(x,y,z);p.add(g);const t=tex([],64,64,'rgba(0,0,0,0)','#fff',1,(c)=>{const r=c.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=r;c.fillRect(0,0,64,64)});
+  for(let i=0;i<n;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,color:col,transparent:true,opacity:.35,depthWrite:false}));s.position.set((rnd()-.5)*1.2,rnd()*.6,rnd()*.8);const k=.4+rnd()*.6;s.scale.set(k,k,1);s.userData.v=.05+rnd()*.08;s.userData.o=rnd()*6;g.add(s)}g.userData.mist=true;return g}
+/* ---------- rooms ---------- */
+const R3={};window.R3=R3;let renderer,camera,scene3,cur3=null,curKey=null,clock;
+const CAMS={scene:[[3.4,2.2,4.2],[-.6,1.0,-1.2]],autopsy:[[2.2,2.4,2.4],[-.2,.95,0]],lab:[[0,1.9,3.3],[0,1.15,-.8]],iv:[[0,1.45,2.1],[0,1.05,-.9]],win:[[1.5,2.0,6],[0,1,0]],lose:[[0,2.4,8],[0,1.4,-2.5]]};
+const orbit={yaw:0,pitch:0,dist:1,tyaw:0,tpitch:0,tdist:1,push:0};
+let camPos,camLook,camInit=false;
+function shell(floorTex,wallTex,w=9,d=7,h=3.2,tint){
+  const g=new THREE.Group();
+  const f=mk(new THREE.PlaneGeometry(w,d),tm(floorTex,{roughness:.9}),0,0,0,g);f.rotation.x=-Math.PI/2;f.castShadow=false;
+  const wm=tm(wallTex,{roughness:.95});
+  const b=mk(new THREE.PlaneGeometry(w,h),wm,0,h/2,-d/2,g);b.castShadow=false;
+  const l=mk(new THREE.PlaneGeometry(d,h),wm,-w/2,h/2,0,g);l.rotation.y=Math.PI/2;l.castShadow=false;
+  box(w,.12,.04,0x5d6668,0,.06,-d/2+.03,g);const sk=box(.04,.12,d,0x5d6668,-w/2+.03,.06,0,g);
+  return g;
+}
+function buildOffice(){
+  const g=shell('concrete','wall');
+  const sun=shadowLight(new THREE.DirectionalLight(0xffe2b8,1.6),5);sun.position.set(3,4.5,-1);sun.target.position.set(-.5,0,-.8);g.add(sun,sun.target);
+  const fill=new THREE.PointLight(0xcfe3ff,.6,10);fill.position.set(-2.5,2.6,1);g.add(fill);
+  // back door
+  box(1.5,2.4,.18,0x8e9aa0,-2.6,1.2,-3.43,g,{metalness:.6,roughness:.35,map:T('metal')});
+  const fr=box(1.2,2.1,.04,0x8a8f94,-2.6,1.1,-3.32,g,{roughness:.5,metalness:.4});
+  sign(['คลังสินค้า','STAFF ONLY'],.7,.36,-2.6,1.8,-3.29,g,'#2864d0','#ffffff',88);
+  box(.06,.5,.08,0x5d676b,-2.05,1.1,-3.27,g,{metalness:.8,roughness:.3});
+  for(let i=0;i<7;i++){const m=box(.28,.003,.04,0x5d6664,-2.25+i*.27,.003,-2.75+i*.32,g);m.rotation.y=-.85;m.castShadow=false}
+  // window, blinds, AC
+  box(1.7,1.2,.06,0xffe4b5,1.8,1.9,-3.47,g,{emissive:0xffd59a,emissiveIntensity:1.1});
+  for(let i=0;i<9;i++)box(1.7,.025,.05,0xeeeeee,1.8,1.4+i*.13,-3.4,g);
+  box(1.1,.32,.25,0xf4f6f6,2.9,2.7,-3.3,g);sign(['25°C'],.3,.12,3.15,2.68,-3.17,g,'#0a1214','#3ee07a',120);
+  // desk, monitor, papers, shelf
+  const wd=tm('wood',{roughness:.6});
+  box(1.9,.06,.9,wd,1.2,.78,-1.7,g);[[.32,-2.08],[2.08,-2.08],[.32,-1.32],[2.08,-1.32]].forEach(([x,z])=>box(.06,.76,.06,0x3a2a1c,x,.38,z,g));
+  box(.56,.34,.03,0x15181b,1.2,1.05,-1.98,g);box(.52,.3,.005,0x223040,1.2,1.05,-1.965,g,{emissive:0x1d3a55,emissiveIntensity:.6});box(.06,.18,.06,0x15181b,1.2,.88,-1.98,g);
+  box(.42,.01,.3,0xf6f6f2,1.65,.815,-1.6,g).rotation.y=.2;box(.3,.01,.22,0xeae4d6,1.75,.825,-1.55,g).rotation.y=-.3;
+  cyl(.04,.035,.1,0xffffff,.7,.86,-1.55,g);
+  const sh=new THREE.Group();sh.position.set(3.6,0,-1.2);sh.rotation.y=-Math.PI/2;g.add(sh);box(1.6,2,.4,wd,0,1,0,sh);for(let i=0;i<4;i++)box(1.5,.03,.36,0x4a3524,0,.45+i*.45,.02,sh);
+  for(let i=0;i<12;i++)box(.06,.3,.24,[0x2864d0,0xc0352b,0x2b7a3d,0xe0a458][i%4],-.6+i*.11,.62+Math.floor(i/6)*.45,.04,sh);
+  // chair + victim seated
+  const ch=new THREE.Group();ch.position.set(-.6,0,-.7);ch.rotation.y=.5;g.add(ch);
+  box(.55,.08,.55,0x1f2328,0,.48,.05,ch);box(.55,.72,.08,0x1f2328,0,.9,-.22,ch);cyl(.035,.035,.42,0x666,0,.24,0,ch,{metalness:.8});
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const l=box(.32,.03,.04,0x333,Math.cos(a)*.16,.04,Math.sin(a)*.16,ch);l.rotation.y=-a}
+  const v=human(0xcbbfa9,{pose:'sitDead',anim:null,skin:0x8d8178,who:'V'});if(v.userData.meshy)v.position.set(0,-.02,.06);else v.position.set(0,-.43,.08);ch.add(v);
+  const pd=mk(new THREE.CircleGeometry(.55,40),new THREE.MeshStandardMaterial({color:0x8fb9d6,transparent:true,opacity:.65,roughness:.02,metalness:.4}),-.5,.004,-.5,g);pd.rotation.x=-Math.PI/2;pd.castShadow=false;g.userData.puddle=pd;
+  // investigator walking + you
+  const cop=human(0x2f4a6b,{anim:'walk',who:'P'});g.add(cop);g.userData.walker={h:cop,path:[[1.0,0.9],[-2.5,1.0],[-2.9,-1.9],[-2.5,1.0]],i:0,t:0};
+  const me=human(0xe9ecef,{anim:'idle',who:'S'});me.position.set(2.6,0,.2);me.rotation.y=-1.9;g.add(me);
+  const tc=human(0xffffff,{anim:'idle',who:'T'});if(tc.userData.meshy){tc.position.set(1.0,0,-0.7);tc.rotation.y=-1.0;g.add(tc);g.userData.teacher=tc}
+  const as=human(0x223355,{anim:'idle',who:'H'});if(as.userData.meshy){as.position.set(3.0,0,-1.0);as.rotation.y=-1.3;g.add(as)}
+  box(.08,.3,.04,0xf2f2f2,.2,1.55,-3.46,g);cyl(.012,.012,.22,0xc0352b,.2,1.55,-3.43,g);
+  g.userData.hs=[hotspot('h1',-.62,1.3,-.62,g),hotspot('h2',-.4,.08,-.3,g),hotspot('h3',2.9,2.95,-3.2,g),hotspot('h4',-2.6,2.55,-3.25,g),hotspot('h5',-.45,.62,-.45,g),hotspot('h6',.2,1.8,-3.4,g),hotspot('h7',1.7,.95,-1.4,g),hotspot('h8',3.35,1.9,-1.2,g)];
+  return g;
+}
+function buildAutopsy(){
+  const g=shell('tile','ceramic');
+  const spot=shadowLight(new THREE.SpotLight(0xfff6e6,3.2,8,.55,.45,1.2));spot.position.set(0,3,0);spot.target.position.set(0,.9,0);g.add(spot,spot.target);
+  const amb=new THREE.PointLight(0xd8f0f0,.5,10);amb.position.set(-3,2.5,2);g.add(amb);
+  const mt=tm('metal',{metalness:.85,roughness:.28,color:0xd5dde0});
+  box(2.3,.07,.85,mt,0,.86,0,g);box(2.36,.05,.06,mt,0,.91,.43,g);box(2.36,.05,.06,mt,0,.91,-.43,g);cyl(.12,.18,.82,mt,0,.41,0,g);cyl(.45,.45,.04,mt,0,.02,0,g);
+  const v=human(0xcbbfa9,{pose:'lie',anim:null,skin:0x8d8178,who:'VA'});v.rotation.x=-Math.PI/2;v.rotation.z=Math.PI/2;if(v.userData.meshy)v.position.set(.84,.95,0);else v.position.set(.88,1.0,0);g.add(v);
+  const w1=box(.06,.01,.022,0x6a1a14,-.42,1.13,-.05,g);w1.rotation.y=.6;
+  const sheet=box(.62,.06,.6,0xeef3f4,.62,1.02,0,g,{roughness:.95});
+  // surgical lamp
+  const arm=cyl(.02,.02,1.2,0x9aa6aa,0,3.6,0,g);const lamp=cyl(.38,.48,.16,0xe9eef0,0,2.98,0,g,{metalness:.4,roughness:.3});
+  const glow=mk(new THREE.CircleGeometry(.36,32),new THREE.MeshBasicMaterial({color:0xfffbe8,toneMapped:false}),0,2.895,0,g);glow.rotation.x=Math.PI/2;glow.castShadow=false;
+  // tray, tube, scale, sink
+  box(.65,.04,.42,mt,1.7,.92,.7,g);box(.48,.09,.3,0x2a2e34,1.7,.98,.7,g);cyl(.03,.03,.86,mt,1.7,.47,.7,g);
+  cyl(.018,.018,.12,0xc0352b,1.45,1.0,.35,g);cyl(.02,.02,.03,0x9aa,1.45,1.07,.35,g);
+  box(1.2,.9,.6,mt,-3.2,.45,-3.0,g);box(1.1,.04,.5,0x9fb0b3,-3.2,.92,-3.0,g);cyl(.02,.02,.3,mt,-3.2,1.08,-3.2,g);
+  const me=human(0x8fc0c8,{anim:'idle',who:'S'});me.position.set(-1.6,0,.9);me.rotation.y=2.3;g.add(me);/**/
+  {const tc=human(0xffffff,{anim:'idle',who:'T'});if(tc.userData.meshy){tc.position.set(-1.5,0,-1.1);tc.rotation.y=.95;g.add(tc)}}
+  g.userData.hs=[hotspot('p1',-.42,1.24,-.05,g),hotspot('p2',-.1,1.08,.36,g),hotspot('p3',-.3,1.04,-.42,g),hotspot('p4',1.45,1.18,.35,g),hotspot('p5',-.85,1.2,0,g),hotspot('p6',-.15,1.22,0,g),hotspot('p7',1.7,1.15,.7,g),hotspot('p8',.05,1.06,.4,g),hotspot('p9',-.3,1.3,.12,g),hotspot('p10',-.05,1.3,-.15,g)];
+  return g;
+}
+function strTex(on){return tex(on?[]:['RUNNING…'],512,320,'#0a1214','#4c5c60',40,on?(c,w,h)=>{c.strokeStyle='#2c3b3f';c.beginPath();c.moveTo(20,280);c.lineTo(492,280);c.stroke();[[40,140],[70,200],[150,110],[180,170],[270,90],[300,180],[390,130],[420,150]].forEach(([x,hh],i)=>{c.fillStyle=i%2?'#3fd0f0':'#3ee07a';c.beginPath();c.moveTo(x,280);c.quadraticCurveTo(x+12,280-hh*2,x+24,280);c.fill()});c.fillStyle='#8fa3a8';c.font='22px IBM Plex Mono';c.fillText('STR · nails vs suspect B',20,30)}:null)}
+function buildLab(){
+  const g=shell('tile','wall');
+  const key=shadowLight(new THREE.DirectionalLight(0xffffff,1.3),5);key.position.set(2,4,3);g.add(key);
+  const mt=tm('metal',{metalness:.6,roughness:.35,color:0xdfe5ea});
+  box(5,.08,1,0xe8ecef,0,.94,-1.2,g,{roughness:.4});box(5,.9,.9,mt,0,.45,-1.2,g);
+  box(1.4,.9,.06,0x15181b,.4,1.78,-1.58,g);const scr=mk(new THREE.PlaneGeometry(1.3,.8),new THREE.MeshBasicMaterial({map:strTex(S.seen.l3),toneMapped:false}),.4,1.78,-1.545,g);scr.castShadow=false;g.userData.scr=scr;
+  const sem=box(.7,.6,.6,0xf0f2f4,2.1,1.28,-1.3,g,{roughness:.3});sign(['SEM-EDX'],.4,.1,2.1,1.45,-.99,g,'#f0f2f4','#333',90);
+  box(.7,.12,.5,0xf8fafb,-1.6,1.04,-1.1,g);const cast=sign([],.6,.4,-1.6,1.105,-1.1,g,'#d9cfb8','#000',10);cast.rotation.x=-Math.PI/2;
+  for(let i=0;i<5;i++){const c=box(.12,.006,.03,0x6a1a14,-1.75+i*.06,1.11,-1.25+i*.05,g);c.rotation.y=.6;c.castShadow=false}
+  const bt=new THREE.Group();bt.position.set(-.6,.98,-1.1);g.add(bt);box(.16,.45,.2,0x2f3a2a,0,.22,0,bt,{roughness:.5});box(.17,.1,.36,0x2f3a2a,0,.05,.08,bt,{roughness:.5});sph(.022,0x6a1a14,.083,.25,.05,bt);
+  box(.6,.05,.3,mt,1.0,.99,-.95,g);box(.38,.008,.05,0xd8dde0,1.05,1.02,-.95,g,{metalness:.95,roughness:.15});box(.14,.03,.05,0x3a2a1c,.8,1.02,-.95,g);
+  for(let i=0;i<4;i++)cyl(.03,.03,.14,[0x2864d0,0xc7771a,0x2b7a3d,0x9a3f8a][i],-2.2+i*.1,1.05,-1.4,g,{transparent:true,opacity:.8});
+  const me=human(0xf4f6f6,{anim:'idle',who:'S'});me.position.set(2.7,0,.4);me.rotation.y=-1.3;g.add(me);
+  {const tc=human(0xffffff,{anim:'idle',who:'T'});if(tc.userData.meshy){tc.position.set(2.3,0,-1.3);tc.rotation.y=-1.7;g.add(tc)}}
+  g.userData.hs=[hotspot('l1',-1.6,1.32,-1.1,g),hotspot('l2',-.6,1.6,-1.1,g),hotspot('l3',.4,2.32,-1.5,g),hotspot('l4',1.05,1.25,-.95,g)];
+  return g;
+}
+function buildIv(){
+  const g=new THREE.Group();
+  const fl=mk(new THREE.PlaneGeometry(6,6),tm('concrete',{color:0x55585e}),0,0,0,g);fl.rotation.x=-Math.PI/2;fl.castShadow=false;
+  const wm=tm('wallDark');[[0,1.5,-2,0],[-2.4,1.5,0,Math.PI/2],[2.4,1.5,0,-Math.PI/2]].forEach(([x,y,z,r])=>{const w=mk(new THREE.PlaneGeometry(6,3),wm,x,y,z,g);w.rotation.y=r;w.castShadow=false});
+  const mir=box(.04,1.1,1.8,0x0b0f14,2.36,1.6,-.6,g,{roughness:.02,metalness:.9});
+  const wd=tm('wood',{roughness:.55,color:0x8a6a50});
+  box(1.6,.06,.9,wd,0,.78,-.4,g);[[-.72,-.8],[.72,-.8],[-.72,0],[.72,0]].forEach(([x,z])=>box(.05,.76,.05,0x2a2d33,x,.38,z,g,{metalness:.6}));
+  const np=sign(['—'],.42,.12,0,.87,-.02,g,'#e9e2d2','#202020',90);np.rotation.x=-.5;g.userData.np=np;
+  box(.24,.005,.32,0xf4efe2,-.45,.815,-.25,g).rotation.y=.2;cyl(.035,.03,.14,0xe8e8e8,.5,.88,-.3,g,{transparent:true,opacity:.6,roughness:.1});
+  box(.5,.06,.5,0x1f2328,0,.47,-1.0,g);box(.5,.62,.06,0x1f2328,0,.82,-1.24,g);
+  const piv=new THREE.Group();piv.position.set(0,3,-.45);g.add(piv);cyl(.006,.006,.9,0x666,0,-.45,0,piv);cyl(.08,.3,.22,0x2a2d33,0,-.98,0,piv,{metalness:.5,roughness:.4});
+  const spot=shadowLight(new THREE.SpotLight(0xffd9a0,4.5,6,.75,.5,1.4));spot.position.set(0,-1.05,0);piv.add(spot);spot.target.position.set(0,-2.4,-.4);piv.add(spot.target);
+  sph(.05,0xfff2c8,0,-1.06,0,piv,{emissive:0xfff2c8,emissiveIntensity:2});
+  g.add(new THREE.PointLight(0x5a6a88,.35,8).translateX(1.8).translateY(2));
+  const dust=mist(g,0,.9,-.6,30,0xffe7b0);dust.scale.set(.6,1.6,.6);g.userData.dust=dust;
+  g.userData.lamp=piv;g.userData.sus={};
+  Object.entries(SUS).forEach(([k,s])=>{const p=human(s.c,{pose:'sitTable',anim:'idle',who:k});if(p.userData.meshy){p.position.set(0,SITY,-1.02)}else p.position.set(0,-.43,-1.0);p.visible=false;g.add(p);g.userData.sus[k]=p});
+  return g;
+}
+function buildEnd(win){
+  const g=new THREE.Group();
+  const rd=mk(new THREE.PlaneGeometry(40,14),tm('asphalt'),0,0,0,g);rd.rotation.x=-Math.PI/2;rd.castShadow=false;
+  for(let i=-9;i<=9;i++){const l=box(1.2,.004,.12,0xf4f4f4,i*2,.004,1,g);l.castShadow=false}
+  const moon=shadowLight(new THREE.DirectionalLight(win?0x9fb2ff:0xffc58a,win?.7:1.6),10);moon.position.set(4,8,5);g.add(moon);
+  box(4,4,3,0x4a5553,-5,2,-4,g);box(.8,.6,.05,0xf2d98a,-5.5,2.6,-2.47,g,{emissive:0xf2d98a,emissiveIntensity:1.5});
+  if(win){
+    const car=new THREE.Group();car.position.set(1.8,0,-.4);g.add(car);box(2.4,.6,1.1,0xe9ecef,0,.55,0,car,{roughness:.35,metalness:.3});box(1.3,.45,1,0x1d2530,-.1,1.05,0,car,{roughness:.1,metalness:.6});
+    [[-.8,.5],[.8,.5],[-.8,-.5],[.8,-.5]].forEach(([x,z])=>{const w=cyl(.24,.24,.15,0x1d1f24,x,.24,z,car);w.rotation.x=Math.PI/2});
+    const r=box(.3,.12,.3,0xc0352b,-.25,1.34,0,car,{emissive:0xff2a1a,emissiveIntensity:2}),b=box(.3,.12,.3,0x2864d0,.15,1.34,0,car,{emissive:0x2a6aff,emissiveIntensity:2});
+    const lr=new THREE.PointLight(0xff2a1a,0,8),lb=new THREE.PointLight(0x2a6aff,0,8);lr.position.set(1.5,1.6,-.4);lb.position.set(2,1.6,-.4);g.add(lr,lb);g.userData.siren=[r,b,lr,lb];
+    sign(['POLICE'],.9,.22,0,.62,.56,car,'#e9ecef','#202020',110);
+    const bb=human(SUS.B.c,{pose:'cuffed',anim:'idle',tag:'B',who:'B'});bb.position.set(-.5,0,.3);g.add(bb);setW(bb,'sad_pose',1);
+    const pc=human(0x2f4a6b,{anim:'idle',who:'P'});pc.position.set(-1.2,0,.1);pc.rotation.y=.7;g.add(pc);
+    sign(['จับกุมสมเกียรติ'],2.4,.5,0,2.7,-1.5,g,'#1b2340','#ffffff',72);
+  }else{
+    const car=new THREE.Group();car.position.set(-7,0,.4);g.add(car);box(2.2,.55,1,SUS.B.c,0,.5,0,car,{roughness:.3,metalness:.4});box(1.2,.42,.95,0x1d2530,-.1,.95,0,car,{roughness:.1,metalness:.6});
+    [[-.75,.5],[.75,.5],[-.75,-.5],[.75,-.5]].forEach(([x,z])=>{const w=cyl(.22,.22,.15,0x1d1f24,x,.22,z,car);w.rotation.x=Math.PI/2});g.userData.car=car;
+    const runner=human(SUS.B.c,{anim:'run',tag:'B',who:'B'});runner.rotation.y=Math.PI/2;g.add(runner);g.userData.runner=runner;
+    box(6,2.2,2,0x9aa5a3,6,1.1,-4,g);sign(['AIRPORT'],2.4,.5,6,1.6,-2.98,g,'#9aa5a3','#ffffff',120);
+    const pl=new THREE.Group();pl.position.set(2,3,-6);g.add(pl);box(2.6,.32,.36,0xf4f6f8,0,0,0,pl);box(.5,.06,2.4,0xe4e8ec,.1,0,0,pl);box(.4,.5,.06,0xe4e8ec,-1.1,.3,0,pl);g.userData.plane=pl;
+    sign(['ฆาตกรหลบหนี'],2.4,.5,-1,3.1,-2,g,'#f2b880','#202020',76);
+  }
+  return g;
+}
+function initGL(){
+  if(!G3.ok||renderer)return;
+  const cv=document.getElementById('gl');
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  scene3=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1.6,.05,80);
+  const hemi=new THREE.HemisphereLight(0xffffff,0x56606a,.55);scene3.add(hemi);scene3.userData.hemi=hemi;
+  clock=new THREE.Clock();camPos=new THREE.Vector3();camLook=new THREE.Vector3(0,1,0);
+  const ro=new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(cv);
+  let down=null;
+  cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw:orbit.tyaw,pitch:orbit.tpitch,moved:false};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>6)down.moved=true;orbit.tyaw=Math.max(-.85,Math.min(.85,down.yaw-dx*.006));orbit.tpitch=Math.max(-.3,Math.min(.45,down.pitch+dy*.004))});
+  cv.addEventListener('pointerup',e=>{if(down&&!down.moved)pick(e);down=null});
+  cv.addEventListener('wheel',e=>{e.preventDefault();orbit.tdist=Math.max(.55,Math.min(1.5,orbit.tdist+e.deltaY*.001))},{passive:false});
+  loop();
+}
+function loadGL(url,ok,prog,bad){
+  fetch(url).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);const tot=+r.headers.get('content-length')||0;const rd=r.body&&r.body.getReader?r.body.getReader():null;let txt;
+    if(rd){const parts=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;prog&&prog({loaded:got,total:tot})}txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer())}else txt=await r.text();
+    const j=JSON.parse(txt);const b64=j.buffers[0].uri.split(',')[1];delete j.buffers[0].uri;
+    const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const pad=n=>(n+3)&~3;
+    let js=new TextEncoder().encode(JSON.stringify(j));const jl=pad(js.length),bl=pad(bin.length);
+    const out=new Uint8Array(12+8+jl+8+bl);const dv=new DataView(out.buffer);
+    dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,out.length,true);
+    dv.setUint32(12,jl,true);dv.setUint32(16,0x4E4F534A,true);out.fill(32,20,20+jl);out.set(js,20);
+    dv.setUint32(20+jl,bl,true);dv.setUint32(24+jl,0x004E4942,true);out.set(bin,28+jl);
+    new THREE.GLTFLoader().parse(out.buffer,'',ok,bad)}).catch(bad);
+}
+function loadModel(done){
+  if(G3.model||G3.loading===2){done();return}
+  if(!THREE.GLTFLoader||!THREE.SkeletonUtils){G3.loading=2;G3.err='ไม่มี GLTFLoader/SkeletonUtils';dbg();done();return}
+  if(G3.loading){G3.cb.push(done);return}G3.loading=1;G3.cb=[done];
+  const ld=document.getElementById('load');ld.hidden=false;
+  loadGL('models/xbot.json',gl=>{
+    G3.model=gl.scene;gl.animations.forEach(c=>{let cl=c;if(['agree','headShake','sad_pose','sneak_pose'].includes(c.name)){THREE.AnimationUtils.makeClipAdditive(cl);if(c.name.endsWith('_pose'))cl=THREE.AnimationUtils.subclip(cl,cl.name,2,3,30)}G3.clips[c.name]=cl});
+    loadChars(()=>{G3.loading=2;ld.hidden=true;G3.cb.forEach(f=>f())})},
+   x=>{if(x.total)ld.textContent='กำลังโหลดตัวละคร 3D… '+Math.round(x.loaded/x.total*40)+'%'},
+   e=>{G3.loading=2;G3.err='xbot: '+(e&&(e.message||e.type||e));dbg();ld.hidden=true;G3.cb.forEach(f=>f())});
+}
+function loadChars(done){
+  G3.chars={};const ks=Object.keys(CHAR);let n=0;const ld=document.getElementById('load');
+  ks.forEach(k=>loadGL('models/'+CHAR[k]+'.json',gl=>{
+    gl.scene.traverse(o=>{if(o.isMesh&&o.material){o.material.roughness=.72;o.material.metalness=0;if(o.material.map)o.material.map.anisotropy=4}});
+    const clips={};gl.animations.forEach(c=>{c.tracks.forEach(t=>{if(/Hips\.position/.test(t.name)){const v=t.values;for(let i=0;i<v.length;i+=3){v[i]=0;v[i+2]=0}}});clips[c.name]=c});
+    const ci=clips.Chair_Sit_Idle_F||clips.Chair_Sit_Idle_M;if(ci){const fr=Math.round(ci.duration*30*(clips.Chair_Sit_Idle_F?.42:.14));clips.sitIdle=THREE.AnimationUtils.subclip(ci,'sitIdle',0,fr,30)}
+    G3.chars[k]={scene:gl.scene,clips};fin()},null,e=>{G3.err=(G3.err||'')+' '+k+': '+(e&&(e.message||e.type||e));dbg();fin()}));
+  function fin(){n++;ld.textContent='กำลังโหลดตัวละคร 3D… '+Math.round(40+n/ks.length*60)+'%';if(n===ks.length)done()}
+}
+const SITY=-.04;
+let LIEA={arm:0,axis:'z'};function LIE(b){const L=window.__lie||LIEA,a=L.arm;if(b.LeftArm)b.LeftArm.rotation[L.axis]+=a;if(b.RightArm)b.RightArm.rotation[L.axis]-=a}
+function dbg(){console.error('3D load',G3.err);const h=document.getElementById('hint');if(h){h.hidden=false;h.textContent='โหลดโมเดลไม่สำเร็จ: '+G3.err}}
+const ray=window.THREE?new THREE.Raycaster():null;
+function pick(e){
+  if(!cur3||!cur3.userData.hs)return;const r=e.target.getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},camera);
+  const hit=ray.intersectObjects(cur3.userData.hs,false)[0];if(hit)openHS(hit.object.userData.h);
+}
+function show3(key){
+  if(!G3.ok)return;initGL();
+  if(G3.loading!==2)return loadModel(()=>show3(key));
+  if(!R3[key])R3[key]=key==='scene'?buildOffice():key==='autopsy'?buildAutopsy():key==='lab'?buildLab():key==='iv'?buildIv():buildEnd(key==='win');
+  if(cur3!==R3[key]){if(cur3)scene3.remove(cur3);cur3=R3[key];curKey=key;scene3.add(cur3);orbit.tyaw=0;orbit.tpitch=0;orbit.tdist=1;
+    const bg={iv:0x101216,win:0x141a30,lose:0xe8a670}[key]||0xcfd8da;scene3.background=new THREE.Color(bg);scene3.fog=new THREE.Fog(bg,key==='iv'?4:9,key==='iv'?9:30);
+    scene3.userData.hemi.intensity=key==='iv'?.12:key==='win'?.25:.55}
+  if(cur3.userData.hs)cur3.userData.hs.forEach(h=>{const s=S.seen[h.userData.h];h.material.color.set(s?0x2b7a3d:0xffb300);h.userData.ring.visible=!s});
+  if(key==='lab'){cur3.userData.scr.material.map=strTex(S.seen.l3);cur3.userData.scr.material.needsUpdate=true}
+  if(key==='iv'){Object.entries(cur3.userData.sus).forEach(([k,p])=>{p.visible=k===S.sus;setW(p,'sad_pose',S.mood==='n'&&k===S.sus?.55:0)});
+    cur3.userData.np.material.map=tex([SUS[S.sus].n],512,146,'#e9e2d2','#202020',90);cur3.userData.np.material.needsUpdate=true}
+}
+function talk(k,mood){const r=R3.iv;if(!r)return;const p=r.userData.sus[k];if(!p)return;gesture(p,mood==='n'?'headShake':'agree');setW(p,'sad_pose',mood==='n'?.55:0);orbit.push=1}
+function loop(){
+  requestAnimationFrame(loop);if(!cur3||renderer.domElement.hidden)return;
+  const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;
+  orbit.yaw+=(orbit.tyaw-orbit.yaw)*.08;orbit.pitch+=(orbit.tpitch-orbit.pitch)*.08;orbit.dist+=(orbit.tdist-orbit.dist)*.08;orbit.push*=.985;
+  const c=CAMS[curKey]||CAMS.scene,[px,py,pz]=c[0],[tx,ty,tz]=c[1];const v=new THREE.Vector3(px-tx,py-ty,pz-tz);
+  const rad=v.length()*orbit.dist*(1-.18*orbit.push);const yaw0=Math.atan2(v.x,v.z)+orbit.yaw+Math.sin(t*.25)*.02,pit0=Math.asin(v.y/v.length())+orbit.pitch+Math.sin(t*.31)*.01;
+  const want=new THREE.Vector3(tx+rad*Math.cos(pit0)*Math.sin(yaw0),ty+rad*Math.sin(pit0),tz+rad*Math.cos(pit0)*Math.cos(yaw0));
+  if(!camInit||camera.userData.key!==curKey){if(camInit){camPos.copy(camera.position)}else{camPos.copy(want);camInit=true}camera.userData.key=curKey}
+  camPos.lerp(want,.07);camLook.lerp(new THREE.Vector3(tx,ty,tz),.1);camera.position.copy(camPos);camera.lookAt(camLook);
+  // characters
+  mixers.forEach(h=>{if(!h.parent||!isIn(h))return;const u=h.userData;if(u.mixer)u.mixer.update(dt);if(u.pose)for(const b in u.pose){const bn=u.bones[b];if(bn)bn.rotation.set(...u.pose[b])}if(u.post)u.post(u.bones)});
+  const u=cur3.userData;
+  if(u.walker){const w=u.walker,P=w.path;let a=P[w.i],b=P[(w.i+1)%P.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const ang0=Math.atan2(b[0]-a[0],b[1]-a[1]);let dif=Math.atan2(Math.sin(ang0-w.h.rotation.y),Math.cos(ang0-w.h.rotation.y));
+    const turning=Math.abs(dif)>.6;
+    if(!turning){w.t+=dt*.9/len;if(w.t>=1){w.t-=1;w.i=(w.i+1)%P.length;a=P[w.i];b=P[(w.i+1)%P.length];len=Math.hypot(b[0]-a[0],b[1]-a[1]);w.t=Math.min(w.t*0,1)}}
+    w.h.position.set(a[0]+(b[0]-a[0])*w.t,0,a[1]+(b[1]-a[1])*w.t);
+    const ang=Math.atan2(b[0]-a[0],b[1]-a[1]);dif=Math.atan2(Math.sin(ang-w.h.rotation.y),Math.cos(ang-w.h.rotation.y));
+    w.h.rotation.y+=dif*Math.min(1,dt*(turning?4:6))}
+  (u.hs||[]).forEach((h,i)=>{if(h.userData.ring.visible){const s=1+.25*Math.sin(t*4+i);h.userData.ring.scale.set(s,s,s)}h.userData.ring.lookAt(camera.position)});
+  if(u.puddle)u.puddle.material.opacity=.5+.15*Math.sin(t*2);
+  if(u.frost)u.frost.material.emissiveIntensity=.2+.12*Math.sin(t*1.3);
+  if(u.lamp){u.lamp.rotation.z=Math.sin(t*1.3)*.07;u.lamp.rotation.x=Math.sin(t*.9)*.03}
+  cur3.children.forEach(g=>{if(g.userData&&g.userData.mist)g.children.forEach(s=>{s.position.y+=s.userData.v*dt;s.material.opacity=.3*Math.max(0,Math.sin((s.position.y/.9)*Math.PI));if(s.position.y>.9){s.position.y=0}})});
+  if(u.siren){const on=Math.floor(t*4)%2;u.siren[0].material.emissiveIntensity=on?3:.1;u.siren[1].material.emissiveIntensity=on?.1:3;u.siren[2].intensity=on?2.5:0;u.siren[3].intensity=on?0:2.5}
+  if(u.runner){const k=t%9;u.runner.position.set(-3+Math.min(k,3)*1.6,0,.9);u.runner.visible=k<3;u.car.position.x=k<3?-2:-2+(k-3)*3}
+  if(u.plane){const k=(t%9)/9;u.plane.position.set(2+k*8,3+k*4,-6);u.plane.rotation.z=.18}
+  renderer.render(scene3,camera);
+}
+function isIn(o){let p=o;while(p){if(p===cur3)return true;p=p.parent}return false}
+
+/* ======================= VOICE (Thai TTS) ======================= */
+const VOICE={on:true,th:null,warned:false};
+try{VOICE.on=localStorage.getItem('fsimVoice')!=='0'}catch(e){}
+function loadVoices(){try{const vs=speechSynthesis.getVoices();VOICE.th=vs.find(v=>/^th(-|_|$)/i.test(v.lang))||null}catch(e){}}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+const VP={A:[1.25,1.02],B:[.72,.92],C:[.95,1.05],D:[1.1,.95],N:[1,1]};
+const VOA=new Audio();function stopVO(){try{VOA.pause()}catch(e){}}
+function playVO(k){stopVO();try{speechSynthesis.cancel()}catch(e){}if(!VOICE.on)return;VOA.src='vo/'+k.replace('_T','_'+(S.teacher||'tey'))+'.mp3';VOA.currentTime=0;VOA.play().catch(()=>{})}
+function speak(text,who='N'){
+  stopVO();
+  if(!VOICE.on||!('speechSynthesis' in window))return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[“”"➔·…]/g,' '));u.lang='th-TH';if(VOICE.th)u.voice=VOICE.th;u.pitch=VP[who][0];u.rate=VP[who][1];speechSynthesis.speak(u)}catch(e){}
+  if(!VOICE.th&&!VOICE.warned){VOICE.warned=true;const n=document.getElementById('vnote');if(n)n.hidden=false}
+}
+
+const HX=h=>78+(h-12)*24.5; // 12:00 -> 78 ... 34 -> 617
+const FF='font-family="IBM Plex Sans Thai, Noto Sans Thai, Sarabun, Tahoma, sans-serif"';
+const tw=(t,fs)=>[...t].filter(c=>!/[ัิ-ฺ็-๎]/.test(c)).length*fs*.5;
+function sceneBoard(){
+  const rows=[['ผู้ตาย','V',80],['ฝน','A',135],['สมเกียรติ','B',190],['ตั้ม','C',245],['มาลี','D',300]];
+  const bars={
+   A:[[13,17,'n','โรงงาน · คนเดียว',S.asked.a2],[22,32,'v','เวรดึก รพ.',S.asked.a2]],
+   B:[[13,18,'v','กอล์ฟ 18 หลุม',S.asked.b1],[18,31,'c','“กลับบ้าน นอนคนเดียว”',S.asked.b2],[21.83,23.67,'r','รถเข้า–ออกโรงงาน',S.asked.c3]],
+   C:[[15,15.6,'n','ทะเลาะผู้ตาย',S.asked.c2],[20,30,'v','ป้อมยาม',S.asked.c1]],
+   D:[[13,18.4,'n','ห้าง · คนเดียว',S.asked.d1],[18.5,18.75,'r','พบผู้ตาย',S.clues.includes('s_d_truth')],[19.3,20.5,'n','ซื้อกระเป๋า',S.asked.d1],[21,25,'v','คาราโอเกะ',S.asked.d4]]};
+  const col={v:'#2b7a3d',c:'#a8590a',n:'#c0352b',r:'#c0352b'};
+  let g=`<rect width="640" height="370" fill="#f8f6f1"/><text x="16" y="26" font-size="15" font-weight="600" fill="#202020" ${FF}>ไทม์ไลน์ · เมื่อวาน 12:00 ➔ วันนี้ 10:00</text>`;
+  for(let h=12;h<=34;h+=2)g+=`<path d="M${HX(h)} 50V320" stroke="#e2ddd2"/><text x="${HX(h)}" y="336" text-anchor="middle" font-size="11" fill="#6f6f6f" ${FF}>${String(h%24).padStart(2,'0')}:00</text>`;
+  const t1=S.done.D1&&!S.done.D7,t2=S.done.D7;
+  if(S.done.D1)g+=`<rect x="${HX(15)}" y="50" width="${HX(19)-HX(15)}" height="270" fill="${t1?'#f2c230':'none'}" opacity="${t1?.25:1}" stroke="${t2?'#a8590a':'none'}" stroke-dasharray="4 4"/><text x="${HX(17)}" y="${t2?352:44}" text-anchor="middle" font-size="11" fill="#a8590a" ${FF}>${t2?'เวลาตามสูตร (ใช้ไม่ได้)':'เวลาตายตามสูตร ~17:00'}</text>`;
+  if(t2)g+=`<rect x="${HX(21.5)}" y="50" width="${HX(24.5)-HX(21.5)}" height="270" fill="#c0352b" opacity=".14"/><text x="${HX(23)}" y="40" text-anchor="middle" font-size="11" fill="#c0352b" font-weight="600" ${FF}>เวลาตายจริง 21:30–00:30</text>`;
+  rows.forEach(([n,k,y])=>{g+=`<text x="${HX(12)-8}" y="${y+5}" text-anchor="end" font-size="13" fill="#202020" font-weight="500" ${FF}>${n}</text>`;
+    if(k==='V'){g+=`<path d="M${HX(12)} ${y}H${HX(34)}" stroke="#ccc" stroke-width="2"/>`;
+      const ev=[[18.75,'ยังมีชีวิต 18:45',S.clues.includes('s_d_truth')],[21.57,'ใบเสร็จ 21:34',S.clues.includes('f_receipt')],[32.67,'พบศพ 08:40',S.asked.a1],[34,'ตรวจ 10:00',S.clues.includes('f_rect')]];
+      ev.filter(e=>e[2]).forEach(([h,l],i)=>{g+=`<circle cx="${HX(h)}" cy="${y}" r="5" fill="#202020"/><text x="${HX(h)}" y="${i%2?y-10:y+19}" text-anchor="${h>=33?'end':'middle'}" font-size="11" fill="#202020" ${FF}>${l}</text>`});return}
+    (bars[k]||[]).forEach(([a,b,kd,l,ok])=>{if(!ok)return;const x=HX(a),w=HX(b)-HX(a),thin=kd==='r',fits=!thin&&tw(l,11)+10<w;
+      g+=`<rect x="${x}" y="${y-(thin?20:11)}" width="${Math.max(w,5)}" height="${thin?7:22}" rx="5" fill="${col[kd]}" opacity="${thin?.95:.85}"/>`;
+      g+=fits?`<text x="${x+6}" y="${y+4}" font-size="11" fill="#fff" ${FF}>${l}</text>`
+             :`<text x="${thin?x+w+4:x+w/2}" y="${thin?y-14:y+25}" text-anchor="${thin?'start':'middle'}" font-size="10.5" fill="${col[kd]}" font-weight="600" ${FF}>${l}</text>`});
+  });
+  g+=`<g font-size="11" ${FF} fill="#333" transform="translate(${HX(12)} 356)"><rect width="11" height="11" fill="#2b7a3d"/><text x="16" y="10">มีหลักฐาน</text><rect x="90" width="11" height="11" fill="#a8590a"/><text x="106" y="10">อ้างเอง</text><rect x="166" width="11" height="11" fill="#c0352b"/><text x="182" y="10">ไม่มีพยาน / ขัดแย้ง</text></g>`;
+  return g;
+}
+/* deductions: MCQ chain, 3 wrong = game over. ready(s) = evidence needed is in the notebook */
+const has=(s,...ids)=>ids.every(i=>s.clues.includes(i));
+const DED=[
+ {id:'D0',hint:'วิธียืนยันตัวบุคคลแบบ primary identifier มีแค่ 3 วิธีตามมาตรฐาน DVI · การจำหน้าได้หรือของติดตัวเป็นแค่ secondary',ready:s=>has(s,'f_body'),title:'ยืนยันตัวผู้ตาย',
+  text:'ฝนบอกว่าศพคือพ่อของเธอ · ข้อใดไม่ใช่ positive identification (primary identifier)',
+  opts:[['เทียบ STR DNA ของศพกับลูกสาว (kinship)',0,''],['เทียบลายนิ้วมือศพกับฐานข้อมูลบัตรประชาชน',0,''],['เทียบฟันกับประวัติทำฟัน (forensic odontology)',0,''],['ลูกสาวจำหน้าได้ และพบบัตรประชาชนในกระเป๋าเสื้อ',1,'การจำหน้าโดยญาติ บัตรประชาชน ของติดตัว รอยสัก = secondary identifiers ใช้ประกอบเท่านั้น · Primary identifiers (INTERPOL DVI) มี 3 อย่าง: DNA, ลายนิ้วมือ, ฟัน']],
+  after:'บันทึกว่าการระบุตัวเบื้องต้นมาจากญาติ ต้องยืนยันด้วย primary identifier อีกครั้ง'},
+ {id:'D1',hint:'แทนค่า T ในสูตรให้ถูก แล้วนับย้อนจากเวลาที่วัด (10:00) ไม่ใช่เวลาที่พบศพ',ready:s=>has(s,'f_rect','f_room'),title:'ประเมินเวลาตายจากสูตร',
+  text:'Rectal 23.0 °C ที่ 10:00 · อากาศในห้อง 25 °C · ใช้สูตร PMI(ชม.) = (37 − T) + 3',
+  opts:[['~7 ชม. ➔ ตายราว 03:00',0,''],['~11 ชม. ➔ ราว 23:00',0,''],['~17 ชม. ➔ ราว 17:00',1,'(37 − 23) + 3 = 17 ชม. ย้อนจาก 10:00'],['~23 ชม. ➔ ราว 11:00 เมื่อวาน',0,'']],
+  after:'ตามสูตร ตายราว 17:00 (ช่วง 15:00–19:00)'},
+ {id:'D2',hint:'ดูว่าใครมีพยานหรือเอกสารยืนยันตลอดช่วง 15:00–19:00 ไม่ใช่แค่คำพูดตัวเอง',ready:s=>s.done.D1&&s.asked.a2&&s.asked.b1&&s.asked.c2&&s.asked.d1,title:'Alibi ช่วง 15:00–19:00',
+  text:'จากคำให้การ ใครมี alibi ที่มีหลักฐานยืนยันแน่นที่สุด ในช่วงเวลาตายตามสูตร?',
+  opts:[['ฝน',0,'บ่ายอยู่โรงงานคนเดียว ไม่มีพยาน'],['สมเกียรติ',1,'ใบเสร็จกอล์ฟ + เพื่อน 3 คน'],['ตั้ม',0,'ทะเลาะผู้ตาย 15:00 แล้วไม่มีคนยืนยัน'],['มาลี',0,'เดินห้างคนเดียว']],
+  after:'ช่วงเวลาตายตามสูตร ฝน ตั้ม มาลี ไม่มีใครยืนยันเลย · ตั้มเพิ่งตะโกนใส่ผู้ตายตอนบ่ายสาม ส่วนฝนเข้าออกโรงงานคนเดียวทั้งบ่าย'},
+ {id:'D3',hint:'ปลายแผลแหลมกับทู่บอกอะไรเกี่ยวกับใบมีด · แผลที่ฝ่ามือเกิดตอนไหน',ready:s=>has(s,'f_stab2','f_hand'),title:'อาวุธและลักษณะการตาย',
+  text:'แผลที่อก: ปลายหนึ่งแหลม อีกปลายทู่ ขอบเรียบ ยาว 2.4 cm ลึก 13 cm · มือขวามีแผลขอบเรียบที่ฝ่ามือและง่ามนิ้ว',
+  opts:[['มีดสองคม · ฆ่าตัวตาย',0,'สองคมจะแหลมทั้งสองปลาย · แผลที่มือคือ defense wound'],['มีดคมเดียว · ฆาตกรรม',1,'ปลายแหลม = คม · ปลายทู่ = สันมีด · แผลที่ฝ่ามือ = defense wound ➔ ผู้ตายสู้'],['ไขควง · ฆาตกรรม',0,'ไขควงให้แผลรูปแฉก/เหลี่ยม ขอบช้ำ'],['มีดคมเดียว · อุบัติเหตุ',0,'defense wounds ไม่เข้ากับอุบัติเหตุ']],
+  after:'ผู้ตายถูกแทงด้วยมีดคมเดียวและพยายามต่อสู้ · ในโรงงานแปรรูปปลา คนที่ใช้มีดคล่องมือมีหลายคน'},
+ {id:'D4',hint:'ไล่ดูสาเหตุของ livor สีชมพูแดงสด แล้วตัดสาเหตุที่ผล Lab ตัดได้',ready:s=>has(s,'f_livor','L_cohb','L_cn'),title:'ทำไม livor เป็นสีชมพูแดงสด?',
+  text:'Livor ที่หลังสีชมพูแดงสด กดไม่จาง · COHb 2% · ไม่พบ cyanide',
+  opts:[['CO poisoning',0,'COHb 2% อยู่ในเกณฑ์ปกติ'],['Cyanide',0,'ไม่พบ cyanide'],['ศพอยู่ในที่เย็นจัด',1,'livor สีชมพูแดงสด: CO, cyanide หรือความเย็น ➔ ตัดสองข้อแรกได้ ➔ เหลือความเย็น'],['เป็นสีปกติของ livor',0,'livor ปกติเป็นสีม่วงคล้ำ']],
+  after:'ศพเคยอยู่ในที่เย็นจัด'},
+ {id:'D5',hint:'livor ลงตามแรงโน้มถ่วงในท่าที่ศพอยู่ตอน livor fixed · ถ้านั่งตลอด ส่วนไหนต่ำสุด · ลายบนหลังเหมือนอะไรที่เจอในโรงงาน',ready:s=>s.done.D4&&has(s,'f_livor')&&(has(s,'f_rack')||has(s,'f_rear')),title:'ศพถูกย้ายหรือไม่?',
+  text:'Livor อยู่ทั่วด้านหลังของลำตัว ต้นขา และน่อง มีแถบซีดเป็นเส้นตารางห่าง ~5 cm · เท้าและมือขวาที่ห้อยอยู่ไม่มีปื้น · ศพพบในท่านั่ง',
+  opts:[['ไม่ถูกย้าย นั่งเก้าอี้ตั้งแต่ตาย',0,'ถ้านั่งตลอด livor ต้องลงที่ขาส่วนล่าง เท้า และมือที่ห้อย'],['นอนหงายบนชั้นวางเหล็กในห้องเก็บสินค้าเย็น หลายชั่วโมง แล้วถูกย้ายมานั่ง',1,'livor อยู่ด้านหลังทั้งตัวตามท่านอนหงาย ไม่ตรงกับท่านั่งที่พบ (discordant) + ลายตารางตรงกับชั้นวางตะแกรง ช่อง 5 cm + เลือดบนชั้นล่าง'],['นอนคว่ำบนพื้น แล้วถูกย้ายมานั่ง',0,'นอนคว่ำ livor จะอยู่ด้านหน้า'],['ถูกแขวน แล้วถูกย้ายมานั่ง',0,'livor จะอยู่ที่ขาและปลายมือ']],
+  after:'ศพนอนหงายบนชั้นวางในห้องเก็บสินค้า 2 °C แล้วถูกย้ายมาจัดท่านั่ง · ใครเข้าห้องนี้ได้บ้าง และใครเข้าไปเมื่อวาน?'},
+ {id:'D6',hint:'ถ้าศพเย็นลงเร็วกว่าปกติ อุณหภูมิที่วัดได้จะทำให้คำนวณเวลาออกมานานขึ้นหรือสั้นลง',ready:s=>s.done.D5&&has(s,'f_rigor'),title:'ความเย็นทำให้สูตรเวลาตายผิดอย่างไร?',
+  text:'ศพอยู่ในที่ 2 °C หลายชั่วโมง ก่อนถูกย้ายมาห้อง 25 °C · rigor: กราม คอ ข้อศอกแข็ง แต่สะโพกและเข่ายังงอได้',
+  opts:[['สูตรประเมินว่าตายนานเกินจริง',1,'ศพเย็นลงเร็วกว่าปกติ ➔ อุณหภูมิต่ำ ➔ ดูเหมือนตายนาน · rectal ต่ำกว่าห้อง = ศพเคยอยู่ที่เย็นกว่าห้อง · ความเย็นยังชะลอ rigor'],['สูตรประเมินว่าตายสั้นเกินจริง',0,'ความเย็นทำให้อุณหภูมิศพต่ำลง ไม่ใช่สูงขึ้น'],['ไม่มีผล สูตรยังใช้ได้',0,'สูตรใช้ไม่ได้เมื่อสภาพแวดล้อมเปลี่ยน'],['ความเย็นเร่ง rigor ให้ครบเร็ว',0,'ความเย็นชะลอ rigor']],
+  after:'เวลาตาย 17:00 จากสูตรเป็นเวลาปลอม'},
+ {id:'D7',hint:'ใบเสร็จบอกเวลามื้อสุดท้าย · อาหารที่ยังไม่ย่อยบอกว่าตายห่างจากมื้อนั้นนานแค่ไหน',ready:s=>s.done.D6&&has(s,'f_receipt','f_stomach'),title:'เวลาตายใหม่',
+  text:'ใบเสร็จร้านก๋วยเตี๋ยว 21:34 ×2 ในกระเป๋าเสื้อ · กระเพาะยังเห็นเส้นและกุ้งชัด · ฝนพบศพ 08:40',
+  opts:[['14:00–18:00',0,'ช่วงนี้มาจากสูตรที่ถูกหลอกด้วยความเย็น'],['18:00–21:00',0,'ก่อนกินก๋วยเตี๋ยว 21:34'],['21:30–00:30',1,'อาหารยังไม่ย่อย ➔ ตายไม่นานหลังมื้อ 21:34 (ใช้ประกอบ ไม่ใช้เดี่ยวๆ)'],['03:00–06:00',0,'อาหารควรย่อยและออกจากกระเพาะไปมากแล้ว']],
+  after:'Plot twist: เวลาตาย 17:00 เป็นของปลอม · alibi ของทุกคนต้องเช็คใหม่ในช่วง 21:30–00:30 ➔ ดูไทม์ไลน์ในสมุดคดี'},
+ {id:'D8a',hint:'เปรียบเทียบลักษณะขอบแผล: แผลจากของมีคมกับแผลจากของทื่อต่างกันอย่างไร · tissue bridging พบในแผลแบบไหน',ready:s=>s.done.D7&&has(s,'x_D')&&s.asked.d5,title:'แผลที่นิ้วมาลีตรงกับคำอ้างไหม?',
+  text:'มาลีอ้างว่า “มีดลื่นบาดนิ้วตอนหั่นผักเมื่อเช้า” · แผล 1.2 cm ขอบไม่เรียบ ขอบถลอกและช้ำ มี tissue bridging · เลือดออกใต้เล็บนิ้วเดียวกัน · มีสะเก็ดบางๆ',
+  opts:[['Incised wound จากมีด ตรงกับคำอ้าง',0,''],['Laceration จากแรงบีบอัดของวัตถุทื่อ ขัดกับคำอ้าง',1,'ขอบไม่เรียบ ขอบถลอก/ช้ำ และ tissue bridging = laceration (blunt force) · incised wound ขอบเรียบ ไม่มีเนื้อเยื่อเชื่อม · เลือดใต้เล็บเข้ากับการถูกหนีบ/บีบ'],['Stab wound',0,''],['รอยกัด',0,'']],
+  after:'มาลีโกหกเรื่องแผล ➔ คำถามใหม่ในห้องสัมภาษณ์',fx:s=>{addClue('x_D_lac')}},
+ {id:'D8b',hint:'คำให้การใหม่บอกเวลาที่ผู้ตายยังมีชีวิต · เทียบกับเวลาตายจากสูตร และเงินในลิ้นชัก',ready:s=>s.done.D8a&&has(s,'s_d_truth'),title:'มาลีโกหกเพราะอะไร และมีผลต่อคดีอย่างไร?',
+  text:'มาลียอมรับว่าไปหาผู้ตาย 18:30 ได้เงินสด 80,000 บาทจากลิ้นชัก ถูกลิ้นชักหนีบนิ้ว ออกมา 18:45 ขณะผู้ตายยังด่าอยู่ · 19:30 ซื้อกระเป๋า · 21:00–01:00 คาราโอเกะ',
+  opts:[['มาลีฆ่าผู้ตายเพื่อเงิน แล้วโกหกปกปิด',0,''],['มาลีโกหกเพื่อปกปิดการไปพบผู้ตาย ไม่ใช่เพราะฆ่า · ผู้ตายยังมีชีวิตตอน 18:45 ➔ เวลาตาย 17:00 จากสูตรเป็นไปไม่ได้ และเงินในลิ้นชักถูกนำออกไปก่อนลิ้นชักถูกงัด',1,'แผลบอกว่าคำให้การแรกเป็นเท็จ แต่คำให้การใหม่กลับเป็นพยานว่าผู้ตายยังมีชีวิตหลัง 17:00 · การโกหกไม่ได้แปลว่าเป็นฆาตกร'],['คำให้การใหม่เชื่อไม่ได้ ตัดทิ้ง',0,''],['ผู้ตายตายตอน 18:45 ตอนมาลีออกไป',0,'']],
+  after:'คนที่โกหกไม่จำเป็นต้องเป็นฆาตกร · ผู้ตายยังมีชีวิตอย่างน้อยถึง 18:45'},
+ {id:'D8c',hint:'เทียบผลตรวจผงขาว กาแฟในแก้ว ท่ออ่าง และเลือดผู้ตาย · ผู้ตายชอบดื่มอะไร แล้วแก้วที่อยู่บนโต๊ะเป็นแก้วไหน',ready:s=>s.done.D8b&&has(s,'L_powder','L_coffee','L_sink','L_cn','s_d_gold'),title:'ผงขาวบนโต๊ะ',
+  text:'ผงขาวบนโต๊ะ = KCN · กาแฟในแก้วบนโต๊ะ: ไม่พบ cyanide · คราบกาแฟในท่ออ่างล้าง: พบ cyanide · เลือดผู้ตาย: ไม่พบ cyanide · ซองกาแฟในถังขยะ 2 ซอง · ครอบครัวมาลีมีห้องชุบทอง',
+  opts:[['ผู้ตายตายจาก cyanide ส่วนแผลแทงเกิดหลังตาย',0,''],['มีคนใส่ cyanide ในกาแฟแก้วแรก แต่ผู้ตายเททิ้งแล้วชงแก้วใหม่ จึงไม่ได้ดื่ม · ไม่ใช่สาเหตุการตาย · มาลีน่าจะเป็นคนใส่',1,'เลือดไม่พบ cyanide + กาแฟแก้วที่ดื่มไม่มี + ท่ออ่างมี + ซองกาแฟ 2 ซอง ➔ แก้วแรกถูกเททิ้ง · cause of death ตัดสินจากสิ่งที่พบในร่างกาย (hemopericardium, hemothorax) ไม่ใช่ของในที่เกิดเหตุ'],['ผงขาวเป็นน้ำตาล ไม่เกี่ยวกับคดี',0,''],['ฆาตกรใส่ cyanide เพื่อให้ livor เป็นสีชมพูแดง',0,'']],
+  after:'มีคนตั้งใจฆ่าผู้ตายด้วยยาพิษตั้งแต่หัวค่ำ ➔ คำถามใหม่ในห้องสัมภาษณ์',fx:s=>{addClue('x_cn')}},
+ {id:'D8',hint:'ลิ้นชักถูกงัดตอนที่ไม่มีเงินอยู่แล้ว · โจรทั่วไปจะเสียเวลาย้ายศพไหม',ready:s=>s.done.D8c&&has(s,'f_desk','s_a_missing'),title:'ลิ้นชักที่ถูกงัด',
+  text:'ลิ้นชักถูกงัดในภายหลัง ทั้งที่เงินสดถูกหยิบให้มาลีไปแล้วตั้งแต่ 18:30 · สร้อยทองหาย · ศพถูกย้ายไปแช่เย็นแล้วย้ายกลับ',
+  opts:[['มาลีกลับมาขโมยสร้อยแล้วฆ่า',0,''],['คนนอกเข้ามาชิงทรัพย์จริง',0,''],['จัดฉากให้ดูเหมือนชิงทรัพย์',1,'คนงัดไม่รู้ว่าเงินไม่อยู่แล้ว · โจรไม่ใช้เวลาหลายชั่วโมงย้ายศพไปแช่เย็นแล้วย้ายกลับ · คนที่ทำได้ต้องคุ้นเคยกับโรงงานและมีกุญแจห้องเก็บสินค้า'],['ผู้ตายงัดลิ้นชักเอง',0,'']],
+  after:'คนร้ายเป็นคนใน คุ้นเคยกับโรงงาน และเข้าห้องเก็บสินค้าได้'},
+ {id:'D9',hint:'การปฏิเสธมีผลทางกฎหมายอย่างไร · ใครมีอำนาจสั่งตรวจ และต้องมีหมายศาลหรือไม่',ready:s=>s.done.D8&&has(s,'s_b_refuse'),title:'สมเกียรติปฏิเสธการเก็บ DNA',
+  text:'คดีฆาตกรรม (โทษจำคุกอย่างสูงเกิน 3 ปี) · พนักงานสอบสวนขอเก็บเยื่อบุกระพุ้งแก้มจากสมเกียรติเพื่อเทียบกับ STR ใต้เล็บผู้ตาย แต่เขาปฏิเสธ “ต้องมีหมายศาลก่อน” · ขั้นต่อไปตาม ป.วิ.อาญา มาตรา 131/1 คือ?',
+  opts:[['ขอศาลออกหมายบังคับเจาะเลือด',0,''],['เมื่อโทษเกิน 3 ปี ให้แพทย์เก็บตัวอย่างได้เลยโดยไม่ต้องยินยอม',0,''],['บันทึกการปฏิเสธไว้ หากปฏิเสธโดยไม่มีเหตุอันสมควร ให้สันนิษฐานไว้ก่อนว่าผลตรวจเป็นผลเสียต่อเขา แล้วแจ้งสิทธินี้ให้เขาทราบ',1,'ม.131/1: พนักงานสอบสวนสั่งให้แพทย์ตรวจได้ในคดีโทษเกิน 3 ปี ไม่ต้องมีหมายศาล แต่ต้องได้รับความยินยอม · ถ้าผู้ต้องหาไม่ยินยอมโดยไม่มีเหตุอันสมควร ให้สันนิษฐานไว้เบื้องต้นว่าข้อเท็จจริงเป็นไปตามผลที่จะเป็นผลเสียต่อเขา'],['ไม่มีทางพิสูจน์ ต้องตัด DNA ออกจากคดี',0,'']],
+  after:'กลับไปที่ห้องสัมภาษณ์ แจ้งสมเกียรติถึงผลตาม ม.131/1 แล้วขอเก็บ DNA อีกครั้ง'},
+ {id:'D9t',hint:'นึกถึงสารกันเลือดแข็งที่ไม่ทำลาย DNA และไม่ยับยั้ง PCR',ready:s=>s.done.D9,title:'เก็บเลือดอ้างอิง',
+  text:'จะใช้ STR เทียบ DNA ใต้เล็บ ต้องมี reference ของผู้ตายเอง · เจาะเลือดจากปลายนิ้วผู้ตาย (whole blood) ควรใส่หลอดใด',
+  opts:[['NaF (จุกเทา)',0,''],['Heparin (จุกเขียว)',0,''],['EDTA (จุกม่วง)',1,'Whole blood สำหรับ DNA ใช้ EDTA · NaF ใช้กับ alcohol/glucose · heparin ยับยั้ง PCR · ถ้าเป็นคราบเลือดใช้ขนาดราว 5×5 mm'],['หลอดเปล่าไม่มีสารกันเลือดแข็ง (จุกแดง)',0,'']],
+  after:'เก็บเลือดผู้ตายใน EDTA เป็น reference แล้ว อ่านกราฟเทียบได้'},
+ {id:'D9a',hint:'ตัวอย่างใต้เล็บมี DNA ผู้ตายเองปนอยู่เสมอ · เทียบความสูง peak กับ reference ผู้ตาย · peak เล็กหน้า allele ที่ไม่มีเลขกำกับไม่ต้องนับ',ready:s=>s.done.D9&&s.labs.L_str!=null&&s.ref.A&&s.ref.B&&s.ref.C&&s.ref.D,imgs:s=>['img/str-ev.png','img/str-v.png'],title:'อ่าน STR (1): แยก DNA แปลกปลอม',
+  text:'ที่ D8S1179 ตัวอย่างใต้เล็บมี allele 12, 13, 14, 16 · allele ใดเป็นของบุคคลอื่นที่ไม่ใช่ผู้ตาย',
+  opts:[['12 และ 14',0,''],['13 และ 16',1,'ผู้ตายเป็น 12,14 (peak สูง ~2,000 = major) ➔ ที่เหลือ 13,16 (peak ~600–800 = minor) คือ DNA แปลกปลอม · เป็นตัวอย่างผสม 2 คน'],['13 และ 14',0,''],['16 อย่างเดียว',0,'']],
+  after:'ตัวอย่างนี้เป็น mixture: major = ผู้ตาย · minor = อีก 1 คน (มี allele ไม่เกิน 2 ตัวต่อ locus)'},
+ {id:'D9b',hint:'ตัดออกได้เมื่อมี allele ของผู้ต้องสงสัยที่ไม่ปรากฏในตัวอย่างเลย · allele ที่ปรากฏครบใน locus หนึ่งยังไม่ได้แปลว่าตรง',multi:1,allow:0,ready:s=>s.done.D9&&s.labs.L_str!=null&&s.ref.A&&s.ref.B&&s.ref.C&&s.ref.D,imgs:s=>['img/str-ev.png','img/str-C.png'],title:'อ่าน STR (2): ตั้ม',
+  text:'คราบบนกางเกงตั้มเคยทำให้เขาถูกสงสัย · locus ใดบ้างที่ตัดตั้มออกจากการเป็นเจ้าของ DNA ใต้เล็บได้ (เลือกทั้งหมด)',
+  opts:[['AMEL',-1,'ตัวอย่างมี X,Y (ผู้ตายเป็นชายอยู่แล้ว) ➔ AMEL ตัดใครไม่ได้เลย'],['D8S1179',-1,'ตั้ม 14,16 ปรากฏในตัวอย่างทั้งคู่ ➔ ตัดไม่ได้'],['D21S11',1,'ตั้มมี 32.2 แต่ตัวอย่างไม่มี'],['D7S820',-1,'ตั้ม 10,12 ปรากฏในตัวอย่างทั้งคู่ ➔ ตัดไม่ได้'],['CSF1PO',1,'ตั้มมี 13 แต่ตัวอย่างไม่มี']],
+  after:'ต้องตรงทุก locus จึงจะเรียกว่า match · ไม่ตรงแม้ locus เดียวก็ตัดออกได้ (exclusion)'},
+ {id:'D9c',hint:'ทำแบบเดียวกับตั้มกับทุกคน · ระวัง AMEL ในตัวอย่างผสม และลูกจะได้ allele จากพ่อครึ่งหนึ่งทุก locus',ready:s=>s.done.D9&&s.labs.L_str!=null&&s.ref.A&&s.ref.B&&s.ref.C&&s.ref.D,imgs:s=>['img/str-ev.png','img/str-v.png','img/str-A.png','img/str-B.png','img/str-D.png'],title:'อ่าน STR (3): DNA ใต้เล็บเป็นของใคร',
+  text:'หลังหัก allele ของผู้ตายออก DNA แปลกปลอมใต้เล็บเป็นของใคร',
+  opts:[['ฝน',0,''],['สมเกียรติ',1,'allele แปลกปลอม D8 13,16 · D21 28 (+29 ร่วม) · D7 9,12 · CSF 11 (+12 ร่วม) ตรงกับสมเกียรติทุก locus · ฝนถูกตัดที่ D8 (15) · มาลีถูกตัดที่ D8 (15) และ D7 (8) · ฝนมี allele ร่วมกับพ่อทุก locus เพราะเป็นลูก แต่ยังมี allele ที่ไม่พบ'],['มาลี',0,''],['ตัวอย่างปนเปื้อน สรุปไม่ได้',0,'']],
+  after:'ใต้เล็บผู้ตายมี DNA ของสมเกียรติ · ต้องดูรอยข่วนที่แขนเขาประกอบ'},
+ {id:'D9L',hint:'luminol ทำปฏิกิริยากับอะไรได้บ้างนอกจากฮีม: สารออกซิไดซ์ เอนไซม์ peroxidase จากพืช และไอออนโลหะ · สีแดงอย่างเดียวไม่ทำให้บวก',multi:1,allow:0,ready:s=>s.done.D9c&&s.labs.L_lum!=null,title:'Luminol ผลบวกลวง',
+  text:'luminol บนกางเกงตั้มเรืองแสง · ถ้าคราบนั้นไม่ใช่เลือด ข้อใดบ้างที่ทำให้ luminol ให้ผลบวกลวงได้ (เลือกทั้งหมด)',
+  opts:[['ตั้มมือเปื้อนบีทรูทแล้วเช็ดกางเกง',-1,'บีทรูทให้สีแดงเหมือนเลือด แต่ไม่ทำปฏิกิริยากับ luminol'],['ตั้มใช้น้ำยาฟอกขาวขัดพื้นห้องแล่ปลาแล้วกระเด็นโดน',1,'hypochlorite เป็นสารออกซิไดซ์ ➔ เรืองแสงเองได้'],['ตั้มกินซาชิมิกับวาซาบิ (horseradish) แล้วเช็ดมือกับกางเกง',1,'horseradish มี peroxidase'],['ตั้มซ่อมท่อทองแดงในโรงงาน',1,'ไอออนทองแดงเร่งปฏิกิริยา luminol'],['ตั้มทำซอสมะเขือเทศหกใส่',-1,'แค่สีแดง ไม่มีฤทธิ์ peroxidase'],['เลือดปลาจากการแล่ปลา',-1,'ไม่ใช่ผลบวกลวง: เลือดปลามีฮีมจริง (true positive) แต่ luminol บอกไม่ได้ว่าเลือดคนหรือสัตว์ ➔ ต้องใช้ RSID/ตรวจเซลล์ยืนยัน']],
+  after:'luminol กับ Kastle–Meyer เป็น presumptive test · ยืนยันว่าเป็นเลือดคนต้องใช้ confirmatory/species test'},
+ {id:'D10',hint:'ตัดเฉพาะคนที่มีหลักฐานยืนยันว่าไม่ได้อยู่ในช่วงเวลาตายจริง หรือหลักฐานที่ชี้ไปเป็นอย่างอื่น',multi:1,allow:0,ready:s=>s.done.D9&&s.asked.d4&&s.asked.a2&&has(s,'L_rsid','L_micro'),title:'ตัดใครออก?',
+  text:'รวมเวลาตายใหม่ + ผล Lab + คำให้การ · เลือกผู้ต้องสงสัยทั้งหมดที่ตัดออกได้',
+  opts:[['ตัดฝน',1,'เข้าเวรดึก 22:00–08:00 มีพยาน 5 คน · DNA แปลกปลอมใต้เล็บพ่อไม่ใช่ของเธอ (D8 มี 15)'],['ตัดสมเกียรติ',-1,'alibi กอล์ฟอยู่ผิดช่วงเวลา'],['ตัดตั้ม',1,'คราบบนกางเกง luminol/Kastle–Meyer บวกได้กับฮีมทุกชนิด แต่ RSID ลบ + RBC มีนิวเคลียส = เลือดปลา · รอยในห้องเก็บสินค้าเบอร์ 42 แต่ตั้มใส่ 44'],['ตัดมาลี',1,'พบผู้ตายตอน 18:30–18:45 ขณะผู้ตายยังมีชีวิต · ช่วงเวลาตายจริง 21:30–00:30 อยู่คาราโอเกะ มีรูปและเพื่อน 4 คน']],
+  after:'เหลือคนเดียว แต่ต้องจับคำโกหกให้ได้ก่อนตั้งข้อหา'},
+ {id:'D11',hint:'คำพูดไหนที่เขาไม่ควรรู้ หรือขัดกับหลักฐาน/คำให้การคนอื่น · มีข้อหลอกปนอยู่',multi:1,allow:1,ready:s=>s.done.D10&&s.asked.b1&&s.asked.b3&&s.asked.b2,title:'คำพูดไหนของสมเกียรติที่โกหก หรือรู้มากเกินไป?',
+  text:'เลือกทั้งหมด (พลาดได้ 1 ข้อ)',
+  opts:[['“ช่วงห้าโมงที่ตำรวจสงสัย ผมอยู่หลุม 16”',1,'ไม่มีใครบอกเขาว่าตำรวจสงสัยช่วงห้าโมง ➔ เขารู้เวลาที่ตัวเองจัดฉากไว้'],['“น่าสงสาร โดนแทงแบบนั้น”',1,'ตำรวจยังไม่เปิดเผยสาเหตุการตาย'],['“กลับบ้าน นอนตั้งแต่สามทุ่ม”',1,'Logbook: รถเข้าโรงงาน 21:50 ออก 23:40'],['“แมวที่บ้านข่วน”',1,'มาลี: บ้านเขาไม่มีสัตว์เลี้ยง · รอยข่วนมีขุยผิวหนังบอกทิศทาง และ STR ใต้เล็บ'],['“เป็นหุ้นส่วนกันยี่สิบปี”',0,'ข้อเท็จจริง'],['“เตือนเขาแล้วว่าอย่าเก็บเงินสด”',0,'ไม่มีหลักฐานขัดแย้ง']],
+  after:'คนที่มี alibi สมบูรณ์ที่สุดในเวลาปลอม คือคนที่สร้างเวลาปลอมนั้น'},
+ {id:'D12',hint:'ใครมีทั้งแรงจูงใจ โอกาส กุญแจ และหลักฐานทางนิติเวชผูกตัว',ready:s=>s.done.D11&&s.labs.L_str!=null&&s.ref.B,title:'ตั้งข้อหา',text:'ใครฆ่าคุณประสิทธิ์?',
+  opts:[['ฝน',0,''],['สมเกียรติ',1,'กินก๋วยเตี๋ยวกับผู้ตาย 21:34 · เข้าโรงงาน 21:50 · แทงด้วยมีดคมเดียว · ผู้ตายสู้และข่วนแขน · ใช้กุญแจสำเนาเอาศพไปนอนบนชั้นวางในห้องเก็บสินค้า 2 °C ใส่บู๊ทสำรองเบอร์ 42 ทิ้งมีดในท่อ งัดลิ้นชักจัดฉากชิงทรัพย์ · 06:10 ย้ายศพมาเก้าอี้ เปิดแอร์ 25 °C ให้ดูเหมือนตายตอน 17:00 ช่วงที่ตัวเองตีกอล์ฟ'],['ตั้ม',0,''],['มาลี',0,'']]}
+];
+const C=id=>s=>s.clues.includes(id),Q=id=>s=>!!s.asked[id],Lb=id=>s=>s.labs[id]!=null;
+const REQ={
+ D0:[['ดูศพที่เก้าอี้ (ที่เกิดเหตุ)',C('f_body')]],
+ D1:[['วัดอุณหภูมิทวารหนัก (ที่เกิดเหตุ)',C('f_rect')],['วัดอุณหภูมิห้อง (ที่เกิดเหตุ)',C('f_room')]],
+ D2:[['ถามฝน: เมื่อวานอยู่ที่ไหน',Q('a2')],['ถามสมเกียรติ: เมื่อวานอยู่ที่ไหน',Q('b1')],['ถามตั้ม: มีเรื่องกับผู้ตายไหม',Q('c2')],['ถามมาลี: เมื่อวานบ่ายอยู่ที่ไหน',Q('d1')]],
+ D3:[['ตรวจแผลที่อก แล้วประกบขอบแผล (ห้องชันสูตร)',C('f_stab2')],['ตรวจมือและแขนขวา (ห้องชันสูตร)',C('f_hand')]],
+ D4:[['พลิกดูหลัง (ห้องชันสูตร)',C('f_livor')],['Lab: COHb',Lb('L_cohb')],['Lab: Cyanide ในเลือด',Lb('L_cn')]],
+ D5:[['ตรวจห้องหลังประตูเหล็ก (ที่เกิดเหตุ)',C('f_rear')]],
+ D6:[['ขยับข้อต่อ (ที่เกิดเหตุหรือห้องชันสูตร)',C('f_rigor')]],
+ D7:[['ใบเสร็จในกระเป๋าเสื้อผู้ตาย (ห้องชันสูตร)',C('f_receipt')],['กระเพาะอาหาร (ห้องชันสูตร)',C('f_stomach')]],
+ D8a:[['ตรวจร่างกายมาลี',C('x_D')],['ถามมาลีเรื่องแผลที่นิ้ว',Q('d5')]],
+ D8b:[['ถามมาลีคำถามใหม่เรื่องแผล',C('s_d_truth')]],
+ D8c:[['Lab: ผงขาวบนโต๊ะ',Lb('L_powder')],['Lab: กาแฟในแก้ว',Lb('L_coffee')],['Lab: คราบท่ออ่างล้าง',Lb('L_sink')],['Lab: Cyanide ในเลือด',Lb('L_cn')],['ถามมาลีเรื่องธุรกิจที่บ้าน',Q('d7')]],
+ D8:[['ตรวจโต๊ะทำงาน (ที่เกิดเหตุ)',C('f_desk')],['ถามฝน: มีอะไรหายไหม',Q('a3')]],
+ D9:[['ขอเก็บ DNA อ้างอิงจากสมเกียรติ',C('s_b_refuse')]],
+ D9t:[['ตอบข้อเรื่อง ม.131/1 ก่อน',s=>!!s.done.D9]],
+ D9L:[['Lab: Luminol คราบบนกางเกงตั้ม',Lb('L_lum')]],
+ D9a:[['Lab: STR ใต้เล็บ',Lb('L_str')],['เก็บ DNA อ้างอิง: ฝน',s=>!!s.ref.A],['เก็บ DNA อ้างอิง: สมเกียรติ (กลับไปขอใหม่หลังแจ้ง ม.131/1)',s=>!!s.ref.B],['เก็บ DNA อ้างอิง: ตั้ม',s=>!!s.ref.C],['เก็บ DNA อ้างอิง: มาลี',s=>!!s.ref.D]],
+ D9b:[['ตอบข้อก่อนหน้า',s=>!!s.done.D9a]],
+ D9c:[['ตอบข้อก่อนหน้า',s=>!!s.done.D9b]],
+ D10:[['ถามมาลี: กลางคืนอยู่ที่ไหน',Q('d4')],['Lab: RSID คราบบนกางเกงตั้ม',Lb('L_rsid')],['Lab: สเมียร์คราบบนกางเกงตั้ม',Lb('L_micro')]],
+ D11:[['ถามสมเกียรติ: กอล์ฟ / หลังจากนั้น / ความสัมพันธ์',s=>s.asked.b1&&s.asked.b2&&s.asked.b3]],
+ D12:[['Lab: STR ใต้เล็บ (หลังเก็บ DNA สมเกียรติ)',s=>s.labs.L_str!=null&&s.ref.B&&/สมเกียรติ/.test(s.labs.L_str||'')]]
+};
+function nextDed(){return DED.find(d=>!S.done[d.id])}
+function dedReady(){const d=nextDed();return d&&d.ready(S)?d:null}
+function dedPanel(){
+  const d=nextDed();if(!d)return'';const n=DED.indexOf(d)+1;
+  if(!d.ready(S)){const r=(REQ[d.id]||[]);return`<div class="obj"><b>ข้อ ${n}/${DED.length}</b><span>${esc(d.title)} · ยังมีข้อมูลไม่พอ</span></div><div class="reql"><b>ต้องทำก่อนจะตอบข้อนี้ได้</b>${r.map(([l,f])=>`<div class="${f(S)?'ok':''}">${f(S)?'✓':'○'} ${esc(l)}</div>`).join('')}</div>`}
+  return`<div class="obj"><b>ข้อ ${n}/${DED.length}</b><span>ตอบผิดได้ไม่เกิน 3 ครั้ง · ตอนนี้ผิด ${S.strikes}/3</span></div><h2>${esc(d.title)}</h2><p style="margin:0">${esc(d.text)}</p>${d.imgs?'<div class="muted" style="font-size:12.5px;margin-top:6px">แตะกราฟเพื่อขยาย · ตัวเลขในกรอบ = allele · ตัวเลขเทาด้านล่าง = ความสูง peak (RFU)</div>'+d.imgs(S).map(u=>`<img class="dimg" src="${u}" alt="electropherogram">`).join(''):''}
+  <div class="q ${d.multi?'multi':''}">${d.opts.map((o,i)=>`<button class="opt" data-o="${i}"><span class="bx"></span><span>${esc(o[0])}<small class="w" hidden></small></span></button>`).join('')}</div>
+  ${d.multi?'<div class="muted" style="font-size:12.5px">เลือกได้หลายข้อ</div>':''}
+  ${S.hint&&S.hint[d.id]?`<div class="fb w"><b>ใบ้</b><div>${esc(d.hint)}</div></div>`:''}
+  <button class="go" id="sub" disabled>ยืนยัน</button><div id="fb"></div>`;
+}
+function bindDed(){
+  const d=nextDed(),sub=document.getElementById('sub');if(!d||!sub)return;let sel=[],graded=false;
+  P.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{if(graded)return;const i=+b.dataset.o;
+    sel=d.multi?(sel.includes(i)?sel.filter(x=>x!==i):[...sel,i]):[i];
+    P.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',sel.includes(+x.dataset.o)));sub.disabled=!sel.length}));
+  sub.addEventListener('click',()=>{
+    graded=true;let bad=0,miss=0;
+    d.opts.forEach((o,i)=>{const on=sel.includes(i);if(o[1]===1&&!on)miss++;else if(o[1]!==1&&on)bad++});
+    const wrong=bad>0||miss>(d.multi?d.allow||0:0);
+    sub.remove();
+    if(wrong){
+      S.strikes++;S.hint=S.hint||{};S.hint[d.id]=1;const lose=S.strikes>=3;if(lose)S.end='lose';
+      P.querySelectorAll('.opt').forEach(b=>{if(b.classList.contains('sel')){b.classList.remove('sel');b.classList.add('bad')}});
+      document.getElementById('fb').innerHTML=`<div class="fb w"><b>ยังไม่ถูก · ผิด ${S.strikes}/3</b>${lose?'':`<div>ใบ้: ${esc(d.hint||'ทบทวนหลักฐานในสมุดคดีอีกครั้ง')}</div>`}</div><button class="go" id="cont" style="margin-top:10px">${lose?'ดูผลคดี':'ลองใหม่'}</button>`;
+    }else{
+      S.score++;S.done[d.id]=1;if(d.fx)d.fx(S);if(d.id==='D12')S.end='win';
+      d.opts.forEach((o,i)=>{const b=P.querySelector(`.opt[data-o="${i}"]`);b.classList.remove('sel');if(sel.includes(i)){b.classList.add('ok');const w=b.querySelector('.w');if(o[2]){w.hidden=false;w.textContent=o[2]}}});
+      document.getElementById('fb').innerHTML=`<div class="fb"><b>ถูกต้อง</b>${d.after?`<div>➔ ${esc(d.after)}</div>`:''}</div><button class="go" id="cont" style="margin-top:10px">${S.end?'ดูผลคดี':'ไปต่อ'}</button>`;
+    }
+    save();drawTabs();
+    document.getElementById('cont').addEventListener('click',()=>{render()});
+  });
+}
+/* ======================= RENDER ======================= */
+const SC=document.getElementById('sc'),P=document.getElementById('panel'),CAP=document.getElementById('cap');
+function setFS(on){document.body.classList.toggle('fs',on);const b=document.getElementById('fsb');if(b)b.textContent=on?'✕ ออกจากเต็มจอ':'⛶ เต็มจอ';
+  try{if(on&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+document.getElementById('fsb').addEventListener('click',()=>setFS(!document.body.classList.contains('fs')));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('fs'))setFS(false)});
+function drawTabs(){
+  const rdy=dedReady();document.getElementById('tabs').innerHTML=ROOMS.map(([k,l])=>`<button data-r="${k}" class="${S.room===k?'on':''}" ${S.end?'disabled':''}>${l}${k==='board'&&rdy&&S.room!=='board'?'<span class="dot"></span>':''}</button>`).join('');
+  document.querySelectorAll('.strikes i').forEach((e,k)=>e.classList.toggle('on',k<S.strikes));
+  document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{stopVO();S.room=b.dataset.r;S.last=null;save();render()}));
+}
+function reveal(id){addClue(id)}
+function openHS(id){const r=S.room,h=(HS[r]||[]).find(x=>x[0]===id);if(!h){if(r==='lab')render();return}S.seen[h[0]]=1;reveal(h[4]);S.last=h[4];save();render()}
+function openF(fid){reveal(fid);S.last=fid;save();render()}
+function drawScene(){
+  const cv=document.getElementById('gl'),key=S.end?(S.end==='win'?'win':'lose'):S.room,hl=document.getElementById('hsl');
+  if(key==='board'||!G3.ok){SC.style.display='block';cv.hidden=true;SC.innerHTML=key==='board'?sceneBoard():`<rect width="480" height="300" fill="#222"/><text x="240" y="150" text-anchor="middle" fill="#fff" font-size="14">โหลด 3D ไม่ได้ ใช้ปุ่มด้านล่างแทน</text>`}
+  else{SC.style.display='none';cv.hidden=false;show3(key)}
+  document.getElementById('hint').hidden=key==='board'||!G3.ok;
+  const list=!S.end&&HS[key]?HS[key]:[];
+  hl.innerHTML=list.map(h=>`<button class="${S.seen[h[0]]?'seen':''}" data-h="${h[0]}">${S.seen[h[0]]?'✓ ':''}${esc(h[3])}</button>`).join('');
+  hl.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>openHS(b.dataset.h)));
+  CAP.textContent=S.end?'':key==='scene'?'ออฟฟิศโรงงาน · แตะจุดสีเหลืองในฉาก หรือปุ่มด้านล่าง':key==='autopsy'?'แตะจุดสีเหลืองบนศพ':key==='lab'?'สั่งตรวจได้ไม่จำกัด':key==='iv'?'ถาม ตรวจร่างกาย หรือขอเก็บ DNA':'สมุดคดี · เขียนรายงานเมื่อพร้อม';
+}
+const PARENT={};Object.entries(ACT).forEach(([p,a])=>a.forEach(([l,f])=>PARENT[f]=p));
+function imgsH(L){const a=[].concat(L[3]||[]);return a.length?a.map(u=>`<img src="${u}" alt="${esc(L[0])}">`).join('')+'<div class="src">ภาพจริงจากเคสอื่น ใช้แทนเพื่อการเรียน</div>':''}
+const KTAG={f:'หลักฐาน',x:'ตรวจร่างกาย',s:'คำให้การ'};
+const hiV=t=>esc(t).replace(/(\d{1,2}:\d{2}|\d[\d.,]*\s?(?:°C|cm|mL|m|%|mg\/dL|บาท|ชม\.))/g,'<span class="v">$1</span>');
+function card(fid){
+  const L=CL[fid];if(!L)return'';const acts=(ACT[fid]||[]),par=PARENT[fid];
+  const pts=L[1].split(' · ').map(x=>`<li>${hiV(x)}</li>`).join('');
+  return`<div class="fc"><div class="meta"><span class="tag">${KTAG[L[2]]||'หลักฐาน'}</span><span class="saved">✓ บันทึกลงสมุดคดีแล้ว</span></div>
+  <h3>${esc(L[0])}</h3>${imgsH(L)}
+  <ul>${pts}</ul>
+  ${acts.length||par?`<div class="next">${acts.length?'<b>ตรวจต่อ</b>':''}${acts.map(([l,f])=>`<button class="act ${S.clues.includes(f)?'done':''}" data-f="${f}"><span>${esc(l)}</span><span>${S.clues.includes(f)?'✓':'➔'}</span></button>`).join('')}${par?`<button class="act back" data-f="${par}"><span>← กลับไปที่ ${esc(CL[par][0])}</span><span></span></button>`:''}</div>`:''}</div>`;
+}
+function roomFound(r){
+  const ids=[];(HS[r]||[]).forEach(h=>{if(S.clues.includes(h[4]))ids.push(h[4]);(ACT[h[4]]||[]).forEach(([l,f])=>{if(S.clues.includes(f)){ids.push(f);(ACT[f]||[]).forEach(([l2,f2])=>{if(S.clues.includes(f2))ids.push(f2)})}})});
+  const u=[...new Set(ids)];if(!u.length)return'';
+  return`<div class="found"><b>พบแล้วในห้องนี้ · ${u.length}</b><div class="fl">${u.map(id=>`<button class="act ${id===S.last?'cur':''}" data-f="${id}">${esc(CL[id][0])}</button>`).join('')}</div></div>`;
+}
+function roomIntro(r){const n=(HS[r]||[]).length,k=(HS[r]||[]).filter(h=>S.seen[h[0]]).length;
+  return`<h2>${RINTRO[r][0]}</h2><p class="muted" style="margin:0">${RINTRO[r][1]}</p><div><div class="muted" style="font-size:12.5px;margin-bottom:4px">ตรวจแล้ว ${k}/${n} จุด</div><div class="prog"><i style="width:${n?k/n*100:0}%"></i></div></div>`}
+const RINTRO={scene:['ที่เกิดเหตุ 10:00','คุณประสิทธิ์ 52 ปี เจ้าของโรงงานแปรรูปอาหารทะเล ถูกพบเสียชีวิตบนเก้าอี้ในออฟฟิศ ลูกสาวเป็นคนพบ · ตำรวจแจ้งผู้เกี่ยวข้องเพียงว่า “พบเสียชีวิต” ยังไม่เปิดเผยสาเหตุหรือเวลาตาย · ตรวจได้ทุกอย่าง ตามลำดับที่คุณเลือก'],
+ autopsy:['ห้องชันสูตร','Forensic autopsy · แตะแต่ละจุดเพื่อดูสิ่งที่พบ บางจุดมีการตรวจต่อ'],lab:['Lab','สั่งตรวจตัวอย่างที่เก็บมาแล้ว ไม่จำกัดจำนวนครั้ง']};
+function render(){
+  drawTabs();drawScene();
+  if(S.end)return finish();
+  const r=S.room;let h='';
+  if(r==='iv')h=ivPanel();
+  else if(r==='board')h=boardPanel();
+  else if(r==='lab')h=labPanel();
+  else h=(S.last&&CL[S.last]?card(S.last):roomIntro(r))+roomFound(r);
+  {const rd=dedReady();if(rd&&r!=='board')h=`<button class="go" id="gotoDed" style="width:100%">มีข้อสรุปให้ตอบ: ${esc(rd.title)} ➔</button>`+h}
+  P.innerHTML=h;
+  {const gd=document.getElementById('gotoDed');if(gd)gd.addEventListener('click',()=>{S.room='board';save();render()})}
+  P.querySelectorAll('.ev img,.fc img,.limg,.dimg').forEach(im=>im.addEventListener('click',()=>zoom(im.src)));
+  P.querySelectorAll('.act').forEach(b=>b.addEventListener('click',()=>openF(b.dataset.f)));
+  P.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{const f=b.dataset.open;S.last=f;const rm=f.startsWith('f_')?(HS.autopsy.some(x=>x[4]===f)||['f_stab2','f_livor2','f_receipt'].includes(f)?'autopsy':'scene'):null;if(rm){S.room=rm;save();render()}}));
+  if(r==='iv')bindIv();
+  if(r==='lab')bindLab();
+  if(r==='board')bindBoard();
+}
+let typing=null;
+function ivPanel(){
+  const k=S.sus,s=SUS[k];
+  const qs=IV[k].filter(q=>!q[5]||S.clues.includes(q[5]));
+  return`<div class="chips">${Object.entries(SUS).map(([id,x])=>`<button class="chip ${id===k?'on':''}" data-s="${id}"><span class="k" style="background:${x.c}">${id}</span>${esc(x.n)}</button>`).join('')}</div>
+  <div><h2>${esc(s.full)}</h2><div class="muted">${esc(s.r)}</div></div>
+  <div class="say" id="say" style="--sc:${s.c}"><span class="who">${esc(s.n)}</span><span id="ans">${S.lastA&&S.lastA.k===k?esc(S.lastA.t):'<span class="muted">เลือกคำถาม…</span>'}</span></div>
+  <div class="qs">${qs.map(q=>`<button class="qb ${S.asked[q[0]]?'asked':q[5]?'new':''}" data-q="${q[0]}">${q[5]&&!S.asked[q[0]]?'ใหม่ · ':''}${esc(q[1])}</button>`).join('')}</div>
+  <div class="acts"><button class="act ${S.clues.includes('x_'+k)?'done':''}" id="exam">${S.clues.includes('x_'+k)?'✓ ':''}ขอตรวจร่างกาย</button><button class="act ${S.ref[k]?'done':''}" id="dna">${S.ref[k]?'✓ เก็บ DNA อ้างอิงแล้ว':k==='B'&&S.done.D9?'⚖️ แจ้งผล ม.131/1 แล้วขอเก็บ DNA อีกครั้ง':k==='B'&&S.clues.includes('s_b_refuse')?'✕ ปฏิเสธการเก็บ DNA':'ขอเก็บ DNA อ้างอิง (กระพุ้งแก้ม)'}</button></div>
+  ${S.clues.includes('x_'+k)?`<div class="fc" style="margin-top:10px"><b>${esc(CL['x_'+k][0])}</b>${imgsH(CL['x_'+k])}<ul>${CL['x_'+k][1].split(' · ').map(x=>`<li>${hiV(x)}</li>`).join('')}</ul></div>`:''}`;
+}
+function bindIv(){
+  P.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{stopVO();S.sus=b.dataset.s;S.mood='c';S.lastA=null;save();render()}));
+  document.getElementById('exam').addEventListener('click',()=>{reveal('x_'+S.sus);save();render()});
+  document.getElementById('dna').addEventListener('click',()=>{if(S.sus==='B'&&!S.done.D9){addClue('s_b_refuse');S.lastA={k:'B',t:'ผมไม่ให้ครับ จะเก็บอะไรจากตัวผมต้องมีหมายศาลก่อน'};S.mood='n';talk('B','n');playVO('iv_b_dna')}else if(S.sus==='B'&&!S.ref.B){S.ref.B=1;addClue('s_b_consent');S.lastA={k:'B',t:'…ก็ได้ครับ ทนายบอกว่าถ้าผมไม่ให้โดยไม่มีเหตุผล ศาลจะสันนิษฐานไว้ก่อนว่าผลออกมาเป็นผลร้ายกับผม งั้นเก็บไปเลย ผมไม่ได้ทำอะไรผิด'};S.mood='n';talk('B','n');playVO('iv_b_ok')}else S.ref[S.sus]=1;save();render()});
+  P.querySelectorAll('.qb').forEach(b=>b.addEventListener('click',()=>{
+    const q=IV[S.sus].find(x=>x[0]===b.dataset.q);S.asked[q[0]]=1;reveal(q[3]);S.mood=q[4];S.lastA={k:S.sus,t:q[2]};save();
+    render();const el=document.getElementById('ans');el.textContent='';let i=0;clearInterval(typing);
+    talk(S.sus,q[4]);playVO('iv_'+q[0]);typing=setInterval(()=>{i+=2;el.textContent=q[2].slice(0,i);if(i>=q[2].length)clearInterval(typing)},22);
+    document.getElementById('say').addEventListener('click',()=>{clearInterval(typing);el.textContent=q[2]},{once:true});
+  }));
+}
+function labPanel(){
+  const rows=Object.entries(LAB).map(([id,[n,need,fn]])=>{const has=S.clues.includes(need),done=S.labs[id];
+    return`<div class="labr ${done?'done':''}"><div><b>${esc(n)}</b>${done&&LABIMG[id]?[].concat(typeof LABIMG[id]==='function'?LABIMG[id](S):LABIMG[id]).map(u=>`<img class="limg${/str-/.test(u)?' epg':''}" src="${u}" alt="">`).join(''):''}<small>${done?esc(S.labs[id]=fn(S)):has?'มีตัวอย่างแล้ว':'ยังไม่มีตัวอย่าง: '+esc(CL[need][0])}</small></div>${has&&!done?`<button class="act" data-l="${id}">สั่งตรวจ</button>`:''}</div>`}).join('');
+  return`<h2>${RINTRO.lab[0]}</h2><p class="muted" style="margin:0 0 8px">${RINTRO.lab[1]}</p><div class="lab">${rows}</div>`;
+}
+function bindLab(){P.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.l;S.labs[id]=LAB[id][2](S);addClue(id);save();render()}))}
+function evName(id){return CL[id]?CL[id][0]:LAB[id]?'Lab: '+LAB[id][0]:id}
+function evText(id){return CL[id]?CL[id][1]:S.labs[id]||''}
+function boardPanel(){
+  const k={f:'ที่เกิดเหตุ / ศพ',x:'ตรวจร่างกาย',s:'คำให้การ',L:'Lab'};
+  const nb=S.clues.slice().reverse().map(id=>{const kd=CL[id]?CL[id][2]:'L';return`<div>${esc(evName(id))}<small>${k[kd]} · ${esc(evText(id))}</small></div>`}).join('')||'<span class="muted">ยังไม่มี</span>';
+  return dedPanel()+`<details class="nbw"><summary><h2 style="display:inline;font-size:18px">สมุดคดี · ${S.clues.length} รายการ ▾</h2></summary><div class="nb">${nb}</div></details>`;
+}
+function bindBoard(){bindDed()}
+function confirmSubmit(){return true}
+function supported(f,e){return f.need.every(group=>group.some(id=>e.includes(id)))}
+function grade(){
+  const R=S.rep,res={};REP.forEach(f=>{const r=R[f.id];res[f.id]={ok:r.a===f.ans,sup:r.a===f.ans&&supported(f,r.e)}});
+  const who=['A','B','C','D'][R.who.a];
+  let end;
+  if(who!=='B')end=who;
+  else if(!res.tod.ok)end='B_tod';
+  else if(!res.who.sup)end='B_ev';
+  else end=REP.every(f=>res[f.id].ok&&res[f.id].sup)?'true':'partial';
+  S.result={res,end};S.end=(end==='true'||end==='partial')?'win':'lose';save();render();
+}
+const LAWQ=[
+ {q:'มาลีใส่ KCN ในกาแฟของผู้ตายโดยตั้งใจฆ่า แต่ผู้ตายเททิ้งเพราะกาแฟเย็น จึงไม่ได้ดื่ม มาลีมีความผิดฐานใด?',
+  o:['ไม่มีความผิด เพราะผู้ตายไม่ได้ตายจากยา','พยายามฆ่า (ป.อ. ม.288 ประกอบ ม.80)','ไม่ต้องรับโทษ เพราะยับยั้งเองตาม ม.82','ฆ่าคนตาย ม.288 เพราะผู้ตายตายในคืนเดียวกัน'],a:1,
+  e:'มาลีลงมือกระทำไปตลอดแล้ว (ใส่ยาในเครื่องดื่ม) แต่ไม่บรรลุผลเพราะเหตุนอกเหนือความตั้งใจของเธอ (ผู้ตายเททิ้งเอง) ➔ พยายามฆ่า · ไม่เข้า ม.82 เพราะเธอไม่ได้ยับยั้งหรือกลับใจเอง · ความตายของผู้ตายเกิดจากการกระทำของสมเกียรติ ไม่ใช่ผลจากการกระทำของเธอ'},
+ {q:'ผู้ที่พยายามกระทำความผิด ต้องระวางโทษเท่าใด (ป.อ. ม.80 วรรคสอง)?',
+  o:['เท่ากับความผิดสำเร็จ','สองในสามส่วนของโทษที่กฎหมายกำหนดไว้สำหรับความผิดนั้น','กึ่งหนึ่งของโทษ','ไม่ต้องรับโทษ'],a:1,
+  e:'ม.80 วรรคสอง: ผู้ใดพยายามกระทำความผิด ต้องระวางโทษสองในสามส่วนของโทษที่กฎหมายกำหนดไว้สำหรับความผิดนั้น'},
+ {q:'ถ้ามาลีเปลี่ยนใจเอง หยิบแก้วไปเททิ้งก่อนผู้ตายจะดื่ม ผลทางกฎหมายคือ?',
+  o:['ยังผิดฐานพยายามฆ่า โทษสองในสาม','ไม่ต้องรับโทษฐานพยายามฆ่า (ม.82) แต่ถ้าสิ่งที่ทำไปแล้วเป็นความผิดสำเร็จอย่างอื่น ต้องรับโทษฐานนั้น','ไม่มีความผิดใดๆ ทั้งสิ้นในทุกกรณี','ผิดฐานฆ่าคนตายโดยไม่เจตนา'],a:1,
+  e:'ม.82: ลงมือแล้วแต่ยับยั้งเสียเอง หรือกลับใจแก้ไขไม่ให้บรรลุผล ไม่ต้องรับโทษสำหรับการพยายามนั้น แต่ถ้าการกระทำที่ทำไปแล้วเป็นความผิดสำเร็จอย่างอื่น ต้องรับโทษสำหรับความผิดนั้น · ความต่างจากคดีจริง: ในคดีนี้ผู้ตายเป็นคนเททิ้ง ไม่ใช่มาลี'},
+ {q:'สมเกียรติย้ายศพไปไว้ในห้องเก็บสินค้าเย็นแล้วย้ายกลับมาจัดท่านั่ง เพื่อให้เวลาตายคลาดเคลื่อน นอกจากฐานฆ่าผู้อื่นแล้ว การกระทำนี้เป็นความผิดหรือไม่?',
+  o:['ไม่ผิด เพราะผู้ตายตายแล้ว','เป็นความผิดตาม ป.อ. ม.199 ฐานซ่อนเร้น ย้ายหรือทำลายศพ เพื่อปิดบังการตายหรือเหตุแห่งการตาย','ผิดเฉพาะเมื่อนำศพออกนอกโรงงาน','ผิดฐานบุกรุก'],a:1,
+  e:'ม.199: ผู้ใดลอบฝัง ซ่อนเร้น ย้ายหรือทำลายศพหรือส่วนของศพ เพื่อปิดบังการเกิด การตายหรือเหตุแห่งการตาย มีโทษจำคุกไม่เกิน 1 ปี หรือปรับไม่เกิน 20,000 บาท หรือทั้งจำทั้งปรับ · ศาลเคยลงโทษเป็นกระทงแยกร่วมกับฐานฆ่าผู้อื่น'},
+ {q:'ทำไมคดีนี้ต้องมีการชันสูตรพลิกศพ และใครเป็นผู้ทำ (กรุงเทพฯ)?',
+  o:['ญาติร้องขอเท่านั้น · แพทย์คนใดก็ได้','เพราะมีเหตุอันควรสงสัยว่าตายโดยผิดธรรมชาติ (ป.วิ.อ. ม.148) · พนักงานสอบสวนแห่งท้องที่ที่ศพอยู่ ร่วมกับแพทย์นิติเวช (ม.150)','เพราะผู้ตายอายุเกิน 50 ปี · ตำรวจทำคนเดียว','ต้องรอคำสั่งศาลก่อน · อัยการเป็นผู้ทำ'],a:1,
+  e:'ม.148: ตายโดยผิดธรรมชาติ 5 อย่าง คือ ฆ่าตัวตาย ถูกผู้อื่นทำให้ตาย ถูกสัตว์ทำร้ายตาย ตายโดยอุบัติเหตุ ตายโดยยังมิปรากฏเหตุ (รวมตายในความควบคุมของเจ้าพนักงาน) ➔ ต้องชันสูตรพลิกศพ · ม.150: พนักงานสอบสวนแห่งท้องที่ที่ศพอยู่ กับแพทย์ทางนิติเวชศาสตร์ ทำการชันสูตรโดยเร็ว'}
+];
+function lawPanel(){
+  const i=S.lawi||0;
+  if(i>=LAWQ.length)return`<div class="obj"><b>จบแบบทดสอบกฎหมาย</b><span>ได้ ${S.laws||0}/${LAWQ.length}</span></div><button class="go" id="lawback">กลับไปหน้าผลคดี</button>`;
+  const q=LAWQ[i];
+  return`<div class="obj"><b>กฎหมาย ${i+1}/${LAWQ.length}</b><span>ได้ ${S.laws||0} คะแนน</span></div><h2 style="font-size:19px">${esc(q.q)}</h2>
+  <div class="q">${q.o.map((o,k)=>`<button class="opt" data-o="${k}"><span class="bx"></span><span>${esc(o)}</span></button>`).join('')}</div><div id="fb"></div>`;
+}
+function showLaw(){
+  P.innerHTML=lawPanel();
+  const b=document.getElementById('lawback');if(b){b.addEventListener('click',()=>{S.law=0;save();render()});return}
+  const q=LAWQ[S.lawi||0];let done=false;
+  P.querySelectorAll('.opt').forEach(btn=>btn.addEventListener('click',()=>{if(done)return;done=true;const k=+btn.dataset.o,ok=k===q.a;
+    if(ok)S.laws=(S.laws||0)+1;
+    P.querySelectorAll('.opt').forEach(x=>{const j=+x.dataset.o;if(j===q.a)x.classList.add('ok');else if(j===k)x.classList.add('bad')});
+    document.getElementById('fb').innerHTML=`<div class="fb ${ok?'':'w'}"><b>${ok?'ถูกต้อง':'ยังไม่ถูก'}</b><div>${esc(q.e)}</div></div><button class="go" id="lawnext" style="margin-top:10px">ข้อต่อไป</button>`;
+    save();document.getElementById('lawnext').addEventListener('click',()=>{S.lawi=(S.lawi||0)+1;save();showLaw()})}));
+}
+function finish(){
+  if(S.law)return showLaw();
+  const win=S.end==='win';
+  P.innerHTML=`<div class="obj"><b>${win?'ปิดคดี':'Game over'}</b><span>ตอบผิด ${S.strikes} ครั้ง</span></div>
+  <h2>${win?'สมเกียรติถูกจับกุม':'ตอบผิดครบ 3 ครั้ง · ฆาตกรหลบหนี'}</h2>
+  <p style="margin:0">${win?'ตำรวจค้นบ้านพบสร้อยทองของผู้ตายและกุญแจสำเนาห้องเก็บสินค้า':'สมเกียรติใช้ alibi กอล์ฟ 18 หลุมพาตัวเองพ้นข้อสงสัย'}</p>
+  <p class="muted" style="font-size:13px">เรื่องจริง: 18:30 มาลีมาขอเงิน แอบใส่ไซยาไนด์ในกาแฟตอนผู้ตายก้มหยิบเงินในลิ้นชัก ผู้ตายกระแทกลิ้นชักทับนิ้วเธอ · กาแฟเย็นแล้ว ผู้ตายที่ชอบกาแฟร้อนจึงเททิ้งแล้วชงแก้วใหม่ · สมเกียรติกินก๋วยเตี๋ยวกับผู้ตาย 21:34 · เข้าโรงงาน 21:50 · ทะเลาะเรื่องหุ้น แทงด้วยมีดแล่ปลาคมเดียว ผู้ตายคว้าใบมีดและข่วนแขนเขา · ใส่บู๊ทสำรองเบอร์ 42 ใช้กุญแจสำเนาเอาศพไปนอนบนชั้นวางในห้องเก็บสินค้า 2 °C โยนมีดลงท่อ งัดลิ้นชักเอาสร้อยให้ดูเหมือนชิงทรัพย์ (ไม่รู้ว่าเงินสดถูกให้มาลีไปตั้งแต่ 18:30) · 06:10 หลังตั้มลงกะ กลับมาจัดศพนั่งเก้าอี้ เปิดแอร์ 25 °C ให้สูตรอุณหภูมิบอกว่าตายตอนบ่ายที่เขาตีกอล์ฟ</p>
+  ${win?'<button class="go" id="rew" style="margin-right:8px">⏪ ดูฉากย้อนเหตุการณ์</button>':''}<button class="go" id="lawq" style="margin-right:8px">⚖️ แบบทดสอบกฎหมาย (${LAWQ.length} ข้อ)</button><button class="go" id="re">เล่นใหม่</button>`;
+  document.getElementById('lawq').addEventListener('click',()=>{S.law=1;S.lawi=0;S.laws=0;save();showLaw()});
+  {const rw=document.getElementById('rew');if(rw)rw.addEventListener('click',()=>playCS(ENDING,()=>{}))}
+  document.getElementById('re').addEventListener('click',()=>{const t=S.teacher;S=fresh();S.teacher=t;S.intro=1;save();render()});
+  if(win&&!S.endcs){S.endcs=1;save();setTimeout(()=>playCS(ENDING,()=>{}),400)}
+}
+function zoom(src){const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${src}" alt="ภาพขยาย">`;z.addEventListener('click',()=>z.remove());document.body.appendChild(z)}
+const t0=Date.now();setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);document.getElementById('sw').textContent='⏱ '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+const vb=document.getElementById('vbtn');const vset=()=>{vb.textContent='เสียงไทย: '+(VOICE.on?'เปิด':'ปิด');vb.classList.toggle('on',VOICE.on)};vset();
+vb.addEventListener('click',()=>{VOICE.on=!VOICE.on;try{localStorage.setItem('fsimVoice',VOICE.on?'1':'0')}catch(e){}if(!VOICE.on)try{speechSynthesis.cancel()}catch(e){}else speak('เปิดเสียงแล้ว');vset()});
+
+/* ======================= CUTSCENES (motion comic) ======================= */
+const TEACH={tey:{n:'อ.เต้ย',r:'หัวหน้าภาควิชา',img:'cs/t_tey.jpg',v:[.82,.98]},pop:{n:'อ.ป๊อบ',r:'รองหัวหน้าภาค 1',img:'cs/t_pop.jpg',v:[.98,1.06]},pang:{n:'อ.แป้ง',r:'รองหัวหน้าภาค 2',img:'cs/t_pang.jpg',v:[1.3,1.02]}};
+VP.H=[.9,1.0];VP.T=[.9,1];
+const CS={el:document.getElementById('cs'),i:0,list:[],typing:null,full:'',done:null,vt:[]};
+const TT=()=>TEACH[S.teacher||'tey'];
+const OPENING=[
+ {st:'เสาร์ 08:32 · โรงงานประสิทธิ์ซีฟู้ด สายไหม',vid:'ext'},
+ {vid:'gate'},
+ {st:'08:36',vid:'car',who:'A',vo:[['o3',3.2]],say:'พ่อ… นอนโรงงานอีกแล้วใช่ไหม'},
+ {st:'08:39',vid:'walk',who:'A',vo:[['o5',3.6]],say:'พ่อ? ไฟยังเปิดอยู่เลย'},
+ {st:'08:40',vid:'desk',who:'A',vo:[['o8',.8],['o9',4.2]],say:'พ่อ…? พ่อ! พ่อ!'},
+ {vid:'door',who:'A',vo:[['o10',.6]],say:'ฮัลโหล… พ่อหนูไม่หายใจค่ะ เลือดเต็มเสื้อเลย ที่โรงงานประสิทธิ์ซีฟู้ด ซอย…'},
+ {bg:'',bigtitle:1,sfx:'ไซเรนกู้ภัยแว่วมาไกล… แล้วเงียบ'}
+];
+const ENDING=[
+ {st:'คืนก่อนเกิดเหตุ',bg:'cs/o6.jpg',kb:[1.1,1.0,'0%,0%','0%,0%'],dim:.45,bigrew:1,sfx:'นาฬิกาบนผนังหมุนถอยหลัง…'},
+ {st:'21:34 · ร้านก๋วยเตี๋ยวเจ๊หมวย',bg:'cs/e1.jpg',kb:[1.0,1.12,'0%,0%','-3%,0%'],sfx:'สมเกียรตินั่งกินก๋วยเตี๋ยวกับผู้ตาย คุยเรื่องหุ้นเสียงเครียด',ev:'ใบเสร็จ 21:34 ×2 ในกระเป๋าเสื้อ · อาหารในกระเพาะยังไม่ย่อย'},
+ {st:'21:50 · ป้อมยาม',bg:'cs/e2.jpg',kb:[1.0,1.12,'0%,0%','-2%,-2%'],sfx:'ตั้มจดทะเบียนรถสมเกียรติลงสมุด',ev:'Logbook: รถสมเกียรติเข้า 21:50'},
+ {st:'22:05 · ออฟฟิศ',bg:'cs/e3.jpg',kb:[1.0,1.15,'0%,0%','3%,0%'],sfx:'ทะเลาะเรื่องโอนหุ้นให้ฝน · สมเกียรติคว้ามีดแล่ปลาคมเดียว'},
+ {st:'22:08',bg:'cs/e4.jpg',kb:[1.05,1.2,'0%,0%','-3%,2%'],sfx:'ประสิทธิ์คว้าใบมีด แล้วเล็บข่วนปลายแขนคนร้าย',ev:'Defense wound ฝ่ามือ/ง่ามนิ้ว (Wound C37) · ผิวหนังใต้เล็บ ➔ STR (Identification C5) · "แมวข่วน"'},
+ {st:'22:09',bg:'cs/e5.jpg',kb:[1.0,1.1,'0%,0%','0%,0%'],sfx:'แทงครั้งเดียวที่อกซ้าย… ประสิทธิ์ทรุดลงเก้าอี้',ev:'Stab wound มุมแหลมหนึ่ง มุมทู่หนึ่ง ➔ มีดคมเดียว (Wound C32)'},
+ {st:'22:30',bg:'cs/e6.jpg',kb:[1.0,1.12,'0%,0%','2%,0%'],sfx:'ใส่บู๊ทสำรองเบอร์ 42 · ไขห้องเย็นด้วยกุญแจสำเนา · ลากศพเข้าไป',ev:'รอยลากบนพื้น · รอยบู๊ทเปื้อนเลือดในห้องเย็น (Wound C7)'},
+ {st:'22:35 · ห้องเย็น 2 °C',bg:'cs/e7.jpg',kb:[1.0,1.12,'0%,0%','0%,-3%'],sfx:'วางศพนอนหงายบนชั้นวางเหล็ก · โยนมีดลงท่อระบายน้ำ',ev:'มีดแล่ปลาในท่อระบายน้ำ'},
+ {st:'22:35 ➔ 06:00',bg:'cs/e7.jpg',kb:[1.3,1.45,'5%,-5%','8%,-8%'],dim:.8,sfx:'ความเย็นทำให้ livor สีแดงสดที่หลัง เว้นลายตารางชั้นวาง · อุณหภูมิกายลดเร็ว · rigor ช้าลง',ev:'Cherry-red livor จากความเย็น (C3) · contact blanching (C2) · algor เร็วเกินจริง (C11) · rigor ชะลอ (C7)'},
+ {st:'23:40 · ป้อมยาม',bg:'cs/e9.jpg',kb:[1.0,1.12,'0%,0%','-3%,0%'],sfx:'รถสมเกียรติขับผ่านป้อมเร็ว ไม่ลดกระจก',ev:'Logbook: ออก 23:40'},
+ {st:'06:10 · ป้อมยามว่าง',bg:'cs/e10.jpg',kb:[1.0,1.12,'0%,0%','-2%,-2%'],sfx:'ตั้มลงกะ 06:00 · สมเกียรติกลับมายกศพนั่งเก้าอี้ ขายังงอได้เพราะ rigor ยังไม่ถึงเข่า · เปิดแอร์ 25 °C',ev:'Discordant livor: อยู่ที่หลัง ไม่ใช่ก้นและขา (PMC D2)'},
+ {st:'06:10 ➔ 08:40',bg:'cs/e11.jpg',kb:[1.0,1.15,'0%,0%','0%,-3%'],sfx:'ไอน้ำเกาะผิวศพที่เย็นจัด หยดลงพื้นเป็นแอ่ง',ev:'เสื้อชื้น · แอ่งน้ำ · rectal 23 °C ต่ำกว่าห้อง 25 °C'},
+ {st:'ส่วนคนอื่นคืนนั้น',bg:'cs/e13.jpg',kb:[1.0,1.06,'0%,0%','0%,0%'],sfx:'ฝน: เวรดึก 22:00–08:00 มีพยาน 5 คน · ตั้ม: แล่ปลา 19:00 เลือดปลากระเด็นโดนบู๊ท · มาลี: คาราโอเกะถึงตีหนึ่ง'},
+ {st:'ปัจจุบัน',bg:'cs/e12.jpg',kb:[1.0,1.12,'0%,0%','0%,-2%'],sfx:'สมเกียรติถูกใส่กุญแจมือ',ev:'STR ใต้เล็บตรงกับสมเกียรติทุก locus'},
+ {bg:'cs/e12.jpg',kb:[1.12,1.12,'0%,-2%','0%,-2%'],dim:.25,summary:1}
+];
+const INTRO=[
+ {title:1},
+ ...OPENING,
+ {st:'09:05 · ห้องพักนิสิต รพ.ภูมิพลอดุลยเดช',bg:'',html:'<div class="phone"><span>สายเรียกเข้า</span><b>พี่ผู้ช่วยนิติเวช</b><i></i></div>',who:'H',vo:'i1',say:'น้อง มีเคสที่เกิดเหตุครับ ลงมาที่ office นิติเวชสิบนาที อาจารย์กำลังมา'},
+ {st:'09:15 · ที่ทำการชั่วคราว แผนกนิติเวช',bg:'cs/office.jpg',kb:[1.05,1.22,'0%,0%','-4%,3%'],say:'รถ Yaris Cross สีขาวจอดรออยู่ พี่ผู้ช่วยยกกล่องอุปกรณ์ใส่ท้ายรถ: ถุงมือ หน้ากาก ถุงคลุมรองเท้า กล้อง thermometer'},
+ {bg:'cs/office.jpg',kb:[1.22,1.35,'-4%,3%','-8%,6%'],who:'H',vo:'i3',say:'เอา thermometer ตัวยาวไปด้วยนะ เคสนี้ต้องวัด'},
+ {bg:'cs/office.jpg',kb:[1.35,1.35,'-8%,6%','-8%,6%'],pick:1},
+ {bg:'cs/office.jpg',kb:[1.1,1.15,'0%,0%','0%,0%'],teacher:1,who:'T',vo:'i4_T',say:'ไปกัน เดี๋ยวฟังเคสในรถ'},
+ {st:'09:25 · บนรถ มุ่งหน้าสายไหม',bg:'cs/car.jpg',kb:[1.0,1.12,'0%,0%','-3%,2%'],who:'H',vo:'i5',say:'เคสนี้ผู้ตายเป็นชาย อายุ 52 ปีครับอาจารย์ ชื่อคุณประสิทธิ์ เป็นเจ้าของโรงงานแปรรูปอาหารทะเลแถวสายไหม'},
+ {bg:'cs/car.jpg',kb:[1.12,1.25,'-3%,2%','-6%,0%'],who:'H',vo:'i6',say:'ลูกสาวไปเจอศพตอนแปดโมงสี่สิบ ในออฟฟิศของโรงงาน นั่งอยู่บนเก้าอี้ ลูกสาวเป็นพยาบาล เพิ่งลงเวรดึกมาครับ'},
+ {bg:'cs/car.jpg',kb:[1.6,1.75,'-10%,-28%','-12%,-30%'],who:'H',vo:'i7',say:'กู้ภัยบอกว่าไม่มีใครขยับศพ ลูกสาวแค่คลำชีพจร พื้นใต้เก้าอี้มีน้ำ ตอนเข้าไปแอร์เปิดอยู่'},
+ {bg:'cs/car.jpg',kb:[1.1,1.2,'0%,0%','-4%,2%'],who:'H',vo:'i8',say:'ตำรวจเรียกคนที่เจอผู้ตายเมื่อวานไว้แล้วสี่คน ลูกสาว หุ้นส่วน ยามกะดึก แล้วก็อดีตภรรยา'},
+ {bg:'cs/car.jpg',kb:[1.05,1.05,'0%,0%','0%,0%'],teacher:1,who:'T',vo:'i9_T',say:'ไปถึงแล้วตรวจให้ครบทุกอย่างนะ อย่าเพิ่งสรุปจากสิ่งที่เห็นอย่างเดียว'},
+ {st:'10:00 · โรงงานประสิทธิ์ซีฟู้ด',bg:'cs/car.jpg',kb:[1.25,1.5,'0%,0%','0%,-6%'],dim:.7,say:'รถเลี้ยวเข้าซอย เทปกั้นสีเหลือง รถตำรวจ รถกู้ภัย ไซเรนเบาๆ กับเสียงวิทยุตำรวจ… เริ่มตรวจที่เกิดเหตุ'}
+];
+function csShow(on){CS.el.hidden=!on;document.body.style.overflow=on?'hidden':''}
+function playCS(list,done){CS.list=list;CS.i=0;CS.done=done;csShow(true);csShot()}
+function csEnd(){clearInterval(CS.typing);csVid(null);stopVO();try{speechSynthesis.cancel()}catch(e){}csShow(false);const d=CS.done;CS.done=null;if(d)d()}
+function csShot(){
+  const sh=CS.list[CS.i];if(!sh)return csEnd();
+  const bg=document.getElementById('csbg'),mid=document.getElementById('csmid'),box=document.getElementById('csbox'),st=document.getElementById('csst');
+  if(sh.st){st.hidden=false;st.textContent=sh.st}else if(sh.title)st.hidden=true;
+  if(sh.bg!==undefined){bg.style.backgroundImage=sh.bg?`url("${sh.bg}")`:'none'}
+  bg.style.opacity=sh.dim?String(sh.dim):'1';
+  const k=sh.kb||[1,1,'0%,0%','0%,0%'];bg.style.transition='none';bg.style.transform=`translate(${k[2]}) scale(${k[0]})`;void bg.offsetWidth;
+  bg.style.transition='transform 9s ease-out,opacity .6s';bg.style.transform=`translate(${k[3]}) scale(${k[1]})`;
+  mid.innerHTML='';box.hidden=true;
+  csVid(sh);if(sh.vid){bg.style.backgroundImage='none'}
+  if(sh.title){mid.innerHTML='<div class="ctitle"><p>SYNAPSE SIM · Forensic case</p><h1 style="font-size:clamp(22px,4vw,34px);margin-top:10px">▶ แตะเพื่อเริ่ม</h1><p>เปิดเสียงเพื่อฟังบทพูดภาษาไทย</p></div>';return}
+  if(sh.bigrew){mid.innerHTML='<div class="ctitle"><h1 style="font-size:clamp(28px,5vw,48px)">⏪ คืนนั้นเกิดอะไรขึ้น</h1></div>'}
+  if(sh.ev){mid.insertAdjacentHTML('beforeend','<div class="csev"><b>หลักฐาน</b>'+esc(sh.ev)+'</div>')}
+  if(sh.summary){mid.innerHTML='<div class="cssum"><h2>สรุปคดี</h2><p><b>Cause of death:</b> STAB WOUND OF LEFT CHEST PENETRATING THE LEFT VENTRICLE</p><p><b>Mechanism:</b> เสียเลือดจากหัวใจทะลุ (เป็น mechanism ไม่ใช่ cause · MDI C7)</p><p><b>Manner:</b> พนักงานสอบสวนสรุปว่าถูกผู้อื่นทำให้ตาย · แพทย์รายงานเฉพาะ cause (DIS M1)</p><p class="m">แตะเพื่อดูผลการเล่น</p></div>';box.hidden=true;return}
+  if(sh.bigtitle){mid.innerHTML='<div class="ctitle"><h1>Catch Me If You Can</h1><p>SYNAPSE SIM · Forensic case</p></div>'}
+  if(sh.html)mid.innerHTML=sh.html;
+  if(sh.pick){mid.innerHTML='<div class="tcards">'+Object.entries(TEACH).map(([k,t])=>`<button class="tcard" data-t="${k}" type="button"><img src="${t.img}" alt="${t.n}"><b>${t.n}</b><span>${t.r}</span></button>`).join('')+'</div>';
+    box.hidden=false;document.getElementById('cswho').textContent='';csType('วันนี้อาจารย์ท่านไหนออกเคสกับเรา? (เลือกได้ตามใจ ไม่มีผลต่อคดี)',null);
+    mid.querySelectorAll('.tcard').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();S.teacher=b.dataset.t;save();CS.i++;csShot()}));return}
+  if(sh.teacher){mid.innerHTML=`<div class="portrait" style="background-image:url('${TT().img}')" role="img" aria-label="${TT().n}"></div>`}
+  if(sh.sfx&&!sh.say){box.hidden=false;document.getElementById('cswho').style.display='none';csType('〔 '+sh.sfx+' 〕',null)}
+  if(sh.say){box.hidden=false;const nm=sh.who==='H'?'พี่ผู้ช่วยนิติเวช':sh.who==='T'?TT().n:sh.who==='A'?'ฝน':sh.who==='B'?'สมเกียรติ':'';document.getElementById('cswho').textContent=nm;document.getElementById('cswho').style.display=nm?'':'none';
+    if(sh.who==='T')VP.T=TT().v;if(sh.vid){box.hidden=true;const t0=(sh.vo&&sh.vo[0][1])||0;CS.vt.push(setTimeout(()=>{box.hidden=false;csType(sh.say,null)},t0*1000));return}csType(sh.say+(sh.sfx?'  〔 '+sh.sfx+' 〕':''),null);if(sh.vo)playVO(sh.vo);else stopVO()}
+}
+function csVid(sh){const v=document.getElementById('csvid');CS.vt.forEach(clearTimeout);CS.vt=[];v.onended=null;
+  if(!sh||!sh.vid){try{v.pause()}catch(e){}v.hidden=true;return}
+  stopVO();v.hidden=false;v.src='cs/v/'+sh.vid+'.mp4';v.muted=!VOICE.on;v.volume=.35;try{v.currentTime=0}catch(e){}
+  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
+  (sh.vo||[]).forEach(([k,t])=>CS.vt.push(setTimeout(()=>playVO(k),t*1000)));
+  const me=CS.i,lst=CS.list;v.onended=()=>{const go=()=>{if(CS.list===lst&&CS.i===me&&!CS.el.hidden){CS.i++;csShot()}};
+    const w=()=>{if(!VOA.paused&&!VOA.ended)return setTimeout(w,250);setTimeout(go,600)};w()}}
+function csType(text,who){const el=document.getElementById('cssay');clearInterval(CS.typing);CS.full=text;let i=0;el.textContent='';
+  CS.typing=setInterval(()=>{i+=2;el.textContent=text.slice(0,i);if(i>=text.length){clearInterval(CS.typing);CS.typing=null}},24);if(who)speak(text,who)}
+CS.el.addEventListener('click',e=>{if(e.target.closest('#csskip')){S.intro=1;save();return csEnd()}
+  const sh=CS.list[CS.i];if(sh&&sh.pick)return;
+  if(CS.typing){clearInterval(CS.typing);CS.typing=null;document.getElementById('cssay').textContent=CS.full;return}
+  CS.i++;csShot()});
+document.addEventListener('keydown',e=>{if(CS.el.hidden)return;if(e.key==='Escape'){S.intro=1;save();csEnd()}else if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();CS.el.click()}});
+function playIntro(){playCS(INTRO,()=>{S.intro=1;save();render()})}
+(()=>{const b=document.createElement('button');b.className='csbtn';b.type='button';b.textContent='▶ ฉากเปิด';b.addEventListener('click',playIntro);document.getElementById('vbtn').before(b)})();
+render();
+if(!S.intro)playIntro();
+}
+</script>
+</body>
+</html>
